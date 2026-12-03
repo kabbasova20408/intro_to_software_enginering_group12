@@ -48,7 +48,10 @@ class Recommender:
         for feature in ("keywords","genres"):
             df2[feature] = parsed[feature].apply(get_list)
             df2[feature]= df2[feature].apply(clean_data)
+        df2["soup"] = df2.apply(create_soup,axis=1)
 
+        self._count = CountVectorizer(stop_words="english")
+        self._count_matrix = self._count.fit_transform(df2["soup"])
         years = pd.to_datetime(df2["release_date"],errors="coerce").dt.year
         self._meta = [
             {
@@ -68,7 +71,7 @@ class Recommender:
         m = df2["vote_count"].quantile(0.9)
         rating = weighted_rating(df2["vote_count"],df2["vote_average"],m,c)
         self._rating_score = rating.where(df2["vote_count"]>=m,-1).to_numpy()
-        self._popularity_score = df2["popularity"].fillna(0).to_numpy
+        self._popularity_score = df2["popularity"].fillna(0).to_numpy()
 
     def _index(self,movie_id: int) ->int:
         try:
@@ -84,9 +87,19 @@ class Recommender:
     @property
     def size(self) ->int:
         return len(self._meta)
+
+    @property
+    def n_features(self) ->int:
+        return int(self._count_matrix.shape[1])
     def get(self,movie_id:int)->dict:
-        return self._meta(self._index(movie_id))
+        return self._meta[self._index(movie_id)]
 
     def popular(self,limit: int=10,sort:str="popularity") -> list[dict]:
         scores = self._rating_score if sort=="rating" else self._popularity_score
         return self._top(scores.copy(),limit)
+
+    def similar(self,movie_id:int, limit:int =10)->list[dict]:
+        i = self._index(movie_id)
+        scores = cosine_similarity(self._count_matrix[i], self._count_matrix).ravel()
+        scores[i] = -1
+        return self._top(scores,limit)
