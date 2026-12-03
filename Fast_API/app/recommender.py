@@ -38,3 +38,55 @@ def create_soup(x) -> str:
 def weighted_rating(vote_count, vote_avg, min_votes, mean_rating):
     return (vote_count / (vote_count + min_votes)) * vote_avg + (min_votes / (min_votes + vote_count)) * mean_rating
 
+class Recommender:
+    def __init__(self,movies_csv: Path) -> None:
+        df2 = pd.read_csv(movies_csv)
+        df2 = df2.drop_duplicates(subset='id').reset_index(drop=True)
+
+        parsed = {f: df2[f].apply(parse_list) for f in ("keywords","genres")}
+        genres_full = parsed["genres"].apply(lambda g: [i["name"] for i in g if isinstance(i,dict) and "name" in i])
+        for feature in ("keywords","genres"):
+            df2[feature] = parsed[feature].apply(get_list)
+            df2[feature]= df2[feature].apply(clean_data)
+
+        years = pd.to_datetime(df2["release_date"],errors="coerce").dt.year
+        self._meta = [
+            {
+                "id": int(movie_id),
+                "title": title,
+                "year": None if pd.isna(year) else int(year),
+                "genres": genres,
+                "vote_average" : None if pd.isna(vote) else float(vote),
+            }
+            for movie_id,title,year,genres,vote in zip(
+                df2["id"],df2["title"],years,genres_full,df2["vote_average"]
+            )
+        ]
+        self._row_by_id = {m["id"]: i for i,m in enumerate(self._meta)}
+
+        c=df2["vote_average"].mean()
+        m = df2["vote_count"].quantile(0.9)
+        rating = weighted_rating(df2["vote_count"],df2["vote_average"],m,c)
+        self._rating_score = rating.where(df2["vote_count"]>=m,-1).to_numpy()
+        self._popularity_score = df2["popularity"].fillna(0).to_numpy
+
+    def _index(self,movie_id: int) ->int:
+        try:
+            return self._row_by_id[movie_id]
+        except KeyError:
+            raise MovieNotFound(movie_id) from None
+    def _top(self,scores: np.ndarray, limit: int) -> list[dict]:
+        limit = min(limit,len(scores))
+        best = np.argpartition(-scores,limit-1)[:limit]
+        best = best[np.argsort(-scores[best])]
+        return [{**self._meta[i],"score":round(float(scores[i]),4)} for i in best if scores[i]>0]
+
+    @property
+    def size(self) ->int:
+        return len(self._meta)
+    def get(self,movie_id:int)->dict:
+        return self._meta(self._index(movie_id))
+
+    def popular(self,limit: int=10,sort:str="popularity") -> list[dict]:
+        scores = self._rating_score if sort=="rating" else self._popularity_score
+        return self._top(scores.copy(),limit)
