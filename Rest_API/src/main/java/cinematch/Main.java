@@ -3,19 +3,68 @@ package cinematch;
 import io.javalin.Javalin;
 import io.javalin.http.HttpResponseException;
 import java.util.Map;
+import cinematch.config.DatabaseConfig;
+import cinematch.db.DatabaseInitializer;
+import cinematch.repositories.MovieRepository;
+import cinematch.services.MovieImporter;
+
+import com.zaxxer.hikari.HikariDataSource;
+
+import org.jdbi.v3.core.Jdbi;
+import org.jdbi.v3.postgres.PostgresPlugin;
 
 public class Main {
 
     public static void main(String[] args) {
-        Movies movies = new Movies();
+        // Initialize PostgreSQL connection
+        HikariDataSource dataSource = DatabaseConfig.createDataSource();
+
+        // Create database tables through Flyway
+        DatabaseInitializer.initialize(dataSource);
+
+        // Initialize JDBI
+        Jdbi jdbi = Jdbi.create(dataSource)
+                .installPlugin(new PostgresPlugin());
+
+        System.out.println("Starting movie import...");
+
+        MovieRepository movieRepository = new MovieRepository(jdbi);
+
+        MovieImporter movieImporter = new MovieImporter(movieRepository);
+
+        System.out.println("MovieImporter created.");
+
+        int importedCount = movieImporter.importAll();
+        System.out.println("Movie import completed. Total movies: " + importedCount);
+
+        System.out.println("CineMatch database initialized successfully!");
 
         Javalin app = Javalin.create(config -> {
             config.http.prefer405over404 = true;
         });
 
+        app.get("/health/db", ctx -> {
+
+            Integer result = jdbi.withHandle(handle ->
+                    handle.createQuery("SELECT 1")
+                            .mapTo(Integer.class)
+                            .one()
+            );
+        
+            Respond.ok(
+                    ctx,
+                    200,
+                    "Database connection is healthy.",
+                    Map.of(
+                            "status", "UP",
+                            "database", "CONNECTED"
+                    )
+            );
+        });
+
         Greeting.register(app);
-        new MovieRoutes(movies).register(app);
-        new RatingRoutes(movies).register(app);
+        new MovieRoutes(movieRepository).register(app);
+        new RatingRoutes(movieRepository).register(app);
         app.get("/health", ctx -> Respond.ok(ctx, 200, "Service is healthy.", Map.of("status", "UP")));
 
 

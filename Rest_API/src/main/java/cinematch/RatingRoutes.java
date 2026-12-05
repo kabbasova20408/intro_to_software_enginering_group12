@@ -11,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import cinematch.repositories.MovieRepository;
 
 
 public class RatingRoutes {
@@ -19,13 +20,13 @@ public class RatingRoutes {
 
     private static final Set<String> ALLOWED_FIELDS = Set.of("movieId", "score", "comment");
 
-    private final Movies movies;
+    private final MovieRepository movieRepository;
     private final ObjectMapper mapper = new ObjectMapper();
     private final Map<String, Rating> ratings = new LinkedHashMap<>();
     private int counter = 104;
 
-    public RatingRoutes(Movies movies) {
-        this.movies = movies;
+    public RatingRoutes(MovieRepository movieRepository) {
+        this.movieRepository = movieRepository;
         add(new Rating("rating_101", 19995, 5, "Amazing visuals.", "user-a"));     
         add(new Rating("rating_102", 603, 4, "A classic sci-fi film.", "user-a")); 
         add(new Rating("rating_103", 27205, 5, "Mind-bending story.", "user-b"));  
@@ -141,7 +142,7 @@ public class RatingRoutes {
         if (movieId != null) {
             if (movieId < 1) {
                 details.add(ApiException.detail("movieId", "movieId must be a positive integer."));
-            } else if (!movies.exists(movieId)) {
+            } else if (!movieRepository.exists(movieId)) {
                 details.add(ApiException.detail("movieId", "Movie with this id does not exist."));
             }
         }

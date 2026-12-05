@@ -4,13 +4,14 @@ import io.javalin.Javalin;
 import io.javalin.http.Context;
 import java.util.ArrayList;
 import java.util.List;
+import cinematch.repositories.MovieRepository;
 
 public class MovieRoutes {
 
-    private final Movies movies;
+    private final MovieRepository movieRepository;
 
-    public MovieRoutes(Movies movies) {
-        this.movies = movies;
+    public MovieRoutes(MovieRepository movieRepository) {
+        this.movieRepository = movieRepository;
     }
 
     public void register(Javalin app) {
@@ -34,7 +35,7 @@ public class MovieRoutes {
         }
 
         List<Movie> result = new ArrayList<>();
-        for (Movie m : movies.all()) {
+        for (Movie m : movieRepository.findAll()) {
             if (search != null && !search.isBlank()
                     && (m.title() == null || !m.title().toLowerCase().contains(search.trim().toLowerCase()))) {
                 continue;
@@ -59,7 +60,7 @@ public class MovieRoutes {
         } catch (NumberFormatException e) {
             throw ApiException.validation("id", "id must be an integer.");
         }
-        Movie movie = movies.find(id);
+        Movie movie = movieRepository.findById(id);
         if (movie == null) {
             throw new ApiException(404, "NOT_FOUND", "Movie with id '" + id + "' was not found.");
         }

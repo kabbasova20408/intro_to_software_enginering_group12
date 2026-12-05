@@ -1,0 +1,16 @@
+cinematch\repositories\MovieRepository.class
+cinematch\ApiException.class
+cinematch\db\DatabaseInitializer.class
+cinematch\Movie.class
+cinematch\MovieRoutes.class
+cinematch\Paging.class
+cinematch\services\MovieImporter.class
+cinematch\Auth.class
+cinematch\Main.class
+cinematch\Auth$User.class
+cinematch\RatingRoutes.class
+cinematch\Rating.class
+cinematch\Respond.class
+cinematch\config\DatabaseConfig.class
+cinematch\Greeting.class
+cinematch\RatingRoutes$RatingInput.class
