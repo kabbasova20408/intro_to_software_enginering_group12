@@ -50,6 +50,10 @@ class Recommender:
             df2[feature]= df2[feature].apply(clean_data)
         df2["soup"] = df2.apply(create_soup,axis=1)
 
+        df2["overview"]= df2["overview"].fillna("")
+        self._tfidf = TfidfVectorizer(stop_words="english")
+        self._tfidf_matrix = self._tfidf.fit_transform(df2["overview"])
+
         self._count = CountVectorizer(stop_words="english")
         self._count_matrix = self._count.fit_transform(df2["soup"])
         years = pd.to_datetime(df2["release_date"],errors="coerce").dt.year
@@ -78,6 +82,7 @@ class Recommender:
             return self._row_by_id[movie_id]
         except KeyError:
             raise MovieNotFound(movie_id) from None
+        
     def _top(self,scores: np.ndarray, limit: int) -> list[dict]:
         limit = min(limit,len(scores))
         best = np.argpartition(-scores,limit-1)[:limit]
@@ -91,6 +96,7 @@ class Recommender:
     @property
     def n_features(self) ->int:
         return int(self._count_matrix.shape[1])
+    
     def get(self,movie_id:int)->dict:
         return self._meta[self._index(movie_id)]
 
@@ -102,4 +108,11 @@ class Recommender:
         i = self._index(movie_id)
         scores = cosine_similarity(self._count_matrix[i], self._count_matrix).ravel()
         scores[i] = -1
+        return self._top(scores,limit)
+
+    def search(self,query:str,limit: int=10)->list[dict]:
+        query_vec = self._tfidf.transform([query])
+        if query_vec.nnz == 0:
+            return []
+        scores = linear_kernel(query_vec,self._tfidf_matrix).ravel()
         return self._top(scores,limit)
