@@ -110,6 +110,41 @@ class Recommender:
         scores[i] = -1
         return self._top(scores,limit)
 
+    def recommend(self,items:list[tuple[int,int|None]],limit:int=10)->dict:
+        seen: set[int] = set()
+        unknown :list[int] = []
+        liked_rows: list[int]=[]
+        weights: list[float]=[]
+
+        for movie_id,rating in items:
+            row= self._row_by_id.get(movie_id)
+            if row is None:
+                unknown.append(movie_id)
+                continue
+            seen.add(row)
+            weight = 1.0 if rating is None else (rating-2)/3 if rating>=3 else 0.0
+            if weight>0:
+                liked_rows.append(row)
+                weights.append(weight)
+        if not liked_rows:
+            scores=self._rating_score.copy()
+            scores[list(seen)]=-1
+            return {"strategy": "popular","items": self._top(scores,limit),"unknown_ids":unknown}
+
+        sims = cosine_similarity(self._count_matrix[liked_rows],self._count_matrix)
+        w = np.asarray(weights)
+        scores = np.zeros(sims.shape[1])
+        for i in range(len(weights)):
+            scores += weights[i] * sims[i]
+        scores /= sum(weights)
+        scores[list(seen)] = -1
+        results = self._top(scores,limit)
+
+        for result in results:
+            closest = int(sims[:,self._row_by_id[result["id"]]].argmax())
+            result["based_on"]=self._meta[liked_rows[closest]]
+        return {"strategy": "content","items": results,"unknown_ids":unknown}
+
     def search(self,query:str,limit: int=10)->list[dict]:
         query_vec = self._tfidf.transform([query])
         if query_vec.nnz == 0:
