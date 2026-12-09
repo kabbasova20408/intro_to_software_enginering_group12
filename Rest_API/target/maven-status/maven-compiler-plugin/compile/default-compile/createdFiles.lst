@@ -1,9 +1,12 @@
 cinematch\repositories\MovieRepository.class
 cinematch\ApiException.class
+cinematch\UserAccount.class
 cinematch\db\DatabaseInitializer.class
 cinematch\Movie.class
 cinematch\MovieRoutes.class
 cinematch\Paging.class
+cinematch\repositories\RatingRepository.class
+cinematch\repositories\UserRepository.class
 cinematch\services\MovieImporter.class
 cinematch\Auth.class
 cinematch\Main.class
