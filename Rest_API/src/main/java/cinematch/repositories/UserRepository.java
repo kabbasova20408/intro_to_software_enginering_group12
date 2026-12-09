@@ -76,4 +76,24 @@ public class UserRepository {
                         .findOne()
         );
     }
+
+    public Optional<UserAccount> findByUsername(String username) {
+        return jdbi.withHandle(handle ->
+                handle.createQuery("""
+                        SELECT id, username, email, password_hash, role
+                        FROM users
+                        WHERE LOWER(username) = LOWER(:username)
+                        """)
+                        .bind("username", username)
+                        .map((rs, ctx) -> new UserAccount(
+                                rs.getLong("id"),
+                                rs.getString("username"),
+                                rs.getString("email"),
+                                rs.getString("password_hash"),
+                                rs.getString("role")
+                        ))
+                        .findOne()
+        );
+    }
+
 }
