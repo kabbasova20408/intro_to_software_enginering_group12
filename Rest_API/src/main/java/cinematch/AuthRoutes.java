@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
 import org.mindrot.jbcrypt.BCrypt;
+import cinematch.services.JwtService;
 
 import java.util.Set;
 
@@ -18,6 +19,17 @@ public class AuthRoutes {
             String password
     ) {}
 
+    private record LoginInput(
+            String email,
+            String password
+    ) {}
+
+    private record LoginResponse(
+            String accessToken,
+            String tokenType,
+            long expiresIn,
+            UserResponse user
+    ) {}
     // Never expose the password hash in the API response.
     private record UserResponse(
             long id,
@@ -31,13 +43,83 @@ public class AuthRoutes {
 
     private final UserRepository userRepository;
     private final ObjectMapper mapper = new ObjectMapper();
+    private final JwtService jwtService;
 
-    public AuthRoutes(UserRepository userRepository) {
+    public AuthRoutes(UserRepository userRepository, JwtService jwtService) {
         this.userRepository = userRepository;
+        this.jwtService = jwtService;
     }
 
     public void register(Javalin app) {
         app.post("/api/v1/auth/register", this::registerUser);
+        app.post("/api/v1/auth/login", this::login);
+    }
+    
+    private void login(Context ctx) {
+        LoginInput input;
+
+        try {
+            JsonNode json = mapper.readTree(ctx.body());
+
+            if (json == null || !json.isObject()
+                    || json.get("email") == null
+                    || !json.get("email").isTextual()
+                    || json.get("password") == null
+                    || !json.get("password").isTextual()) {
+
+                throw new ApiException(
+                        400, "BAD_REQUEST",
+                        "Email and password are required."
+                );
+            }
+
+            input = new LoginInput(
+                    json.get("email").asText().trim(),
+                    json.get("password").asText()
+            );
+
+        } catch (JsonProcessingException e) {
+            throw new ApiException(
+                    400, "BAD_REQUEST",
+                    "Request body is not valid JSON."
+            );
+        }
+
+        UserAccount user = userRepository.findByEmail(input.email())
+                .orElseThrow(() -> new ApiException(
+                        401, "UNAUTHORIZED",
+                        "Invalid email or password."
+                ));
+
+        if (!BCrypt.checkpw(input.password(), user.passwordHash())) {
+            throw new ApiException(
+                    401, "UNAUTHORIZED",
+                    "Invalid email or password."
+            );
+        }
+
+        String token = jwtService.generateToken(user.id(), user.role());
+
+        UserResponse userResponse = new UserResponse(
+                user.id(),
+                user.username(),
+                user.email(),
+                user.role()
+        );
+
+        LoginResponse response = new LoginResponse(
+                token,
+                "Bearer",
+                900,
+                userResponse
+        );
+
+        Respond.ok(
+                ctx,
+                200,
+                "Login successful.",
+                response
+        );
     }
 
     private void registerUser(Context ctx) {

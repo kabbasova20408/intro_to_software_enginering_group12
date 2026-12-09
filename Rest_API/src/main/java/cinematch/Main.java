@@ -8,6 +8,8 @@ import cinematch.db.DatabaseInitializer;
 import cinematch.repositories.MovieRepository;
 import cinematch.services.MovieImporter;
 import cinematch.repositories.UserRepository;
+import cinematch.services.JwtService;
+import cinematch.repositories.RatingRepository;
 
 import com.zaxxer.hikari.HikariDataSource;
 
@@ -33,7 +35,9 @@ public class Main {
 
         MovieImporter movieImporter = new MovieImporter(movieRepository);
 
+        RatingRepository ratingRepository = new RatingRepository(jdbi);
         UserRepository userRepository = new UserRepository(jdbi);
+        JwtService jwtService = new JwtService();
 
         System.out.println("MovieImporter created.");
 
@@ -67,8 +71,8 @@ public class Main {
 
         Greeting.register(app);
         new MovieRoutes(movieRepository).register(app);
-        new RatingRoutes(movieRepository).register(app);
-        new AuthRoutes(userRepository).register(app);
+        new RatingRoutes(movieRepository, ratingRepository, jwtService).register(app);
+        new AuthRoutes(userRepository, jwtService).register(app);
         app.get("/health", ctx -> Respond.ok(ctx, 200, "Service is healthy.", Map.of("status", "UP")));
 
 

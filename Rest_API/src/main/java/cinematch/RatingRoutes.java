@@ -5,41 +5,45 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
+
 import java.util.ArrayList;
 import java.util.Iterator;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+
 import cinematch.repositories.MovieRepository;
+import cinematch.repositories.RatingRepository;
+import cinematch.services.JwtService;
+
 
 
 public class RatingRoutes {
 
     private record RatingInput(int movieId, int score, String comment) { }
 
-    private static final Set<String> ALLOWED_FIELDS = Set.of("movieId", "score", "comment");
-
+    private static final Set<String> ALLOWED_FIELDS =
+            Set.of("movieId", "score", "comment");
+    
     private final MovieRepository movieRepository;
+    private final RatingRepository ratingRepository;
+    private final JwtService jwtService;
     private final ObjectMapper mapper = new ObjectMapper();
-    private final Map<String, Rating> ratings = new LinkedHashMap<>();
-    private int counter = 104;
-
-    public RatingRoutes(MovieRepository movieRepository) {
+    
+    public RatingRoutes(
+            MovieRepository movieRepository,
+            RatingRepository ratingRepository,
+            JwtService jwtService) {
+            
         this.movieRepository = movieRepository;
-        add(new Rating("rating_101", 19995, 5, "Amazing visuals.", "user-a"));     
-        add(new Rating("rating_102", 603, 4, "A classic sci-fi film.", "user-a")); 
-        add(new Rating("rating_103", 27205, 5, "Mind-bending story.", "user-b"));  
-        add(new Rating("rating_104", 597, 3, "Good, but too long.", "user-b"));  
+        this.ratingRepository = ratingRepository;
+        this.jwtService = jwtService;
     }
 
-    private void add(Rating r) {
-        ratings.put(r.id(), r);
-    }
 
     public void register(Javalin app) {
-        app.before("/api/v1/ratings", Auth::check);
-        app.before("/api/v1/ratings/*", Auth::check);
+        app.before("/api/v1/ratings", ctx -> Auth.check(ctx, jwtService));
+        app.before("/api/v1/ratings/*", ctx -> Auth.check(ctx, jwtService));
 
         app.get("/api/v1/ratings", this::list);
         app.get("/api/v1/ratings/{id}", this::getOne);
@@ -48,71 +52,153 @@ public class RatingRoutes {
         app.delete("/api/v1/ratings/{id}", this::delete);
     }
 
-    private synchronized void list(Context ctx) {
+    
+    private void list(Context ctx) {
         Auth.User user = ctx.attribute("user");
         int[] paging = Paging.read(ctx);
 
-        List<Rating> visible = new ArrayList<>();
-        for (Rating r : ratings.values()) {
-            if (user.admin() || r.ownerId().equals(user.id())) {
-                visible.add(r);
-            }
-        }
+        List<Rating> visible = user.admin()
+                ? ratingRepository.findAll()
+                : ratingRepository.findAllByUser(user.id());
+
         Respond.list(ctx, "Ratings retrieved successfully.",
-                Paging.slice(visible, paging[0], paging[1]), visible.size(), paging[0], paging[1]);
+                Paging.slice(visible, paging[0], paging[1]),
+                visible.size(), paging[0], paging[1]);
     }
 
-    private synchronized void getOne(Context ctx) {
+    private void getOne(Context ctx) {
         Rating rating = findAllowed(ctx);
         Respond.ok(ctx, 200, "Rating retrieved successfully.", rating);
     }
 
-    private synchronized void create(Context ctx) {
+    private void create(Context ctx) {
         Auth.User user = ctx.attribute("user");
         RatingInput input = validate(ctx.body());
+
         checkDuplicate(user.id(), input.movieId(), null);
 
-        counter++;
-        Rating rating = new Rating("rating_" + counter, input.movieId(), input.score(),
-                input.comment(), user.id());
-        add(rating);
-        Respond.ok(ctx, 201, "Rating created successfully.", rating);
+        Rating rating = new Rating(
+                null,
+                input.movieId(),
+                input.score(),
+                input.comment(),
+                user.id()
+        );
+
+        Rating saved = ratingRepository.create(rating);
+
+        Respond.ok(ctx, 201, "Rating created successfully.", saved);
     }
 
-    private synchronized void update(Context ctx) {
+    private void update(Context ctx) {
         Rating existing = findAllowed(ctx);
         RatingInput input = validate(ctx.body());
-        checkDuplicate(existing.ownerId(), input.movieId(), existing.id());
 
-        Rating updated = new Rating(existing.id(), input.movieId(), input.score(),
-                input.comment(), existing.ownerId());
-        add(updated);
+        checkDuplicate(
+                existing.ownerId(),
+                input.movieId(),
+                existing.id()
+        );
+
+        long ratingId = parseRatingId(existing.id());
+        long ownerId = Long.parseLong(existing.ownerId());
+
+        Rating updated = ratingRepository.update(
+                ratingId,
+                ownerId,
+                input.movieId(),
+                input.score(),
+                input.comment()
+        ).orElseThrow(() ->
+                new ApiException(404, "NOT_FOUND",
+                        "Rating with id '" + existing.id() + "' was not found.")
+        );
+
         Respond.ok(ctx, 200, "Rating updated successfully.", updated);
     }
 
-    private synchronized void delete(Context ctx) {
+    private void delete(Context ctx) {
         Rating existing = findAllowed(ctx);
-        ratings.remove(existing.id());
+
+        long ratingId = parseRatingId(existing.id());
+        long ownerId = Long.parseLong(existing.ownerId());
+
+        boolean deleted = ratingRepository.delete(ratingId, ownerId);
+
+        if (!deleted) {
+            throw new ApiException(404, "NOT_FOUND",
+                    "Rating with id '" + existing.id() + "' was not found.");
+        }
+
         Respond.ok(ctx, 200, "Rating deleted successfully.", null);
     }
 
     private Rating findAllowed(Context ctx) {
         Auth.User user = ctx.attribute("user");
         String id = ctx.pathParam("id");
-        Rating rating = ratings.get(id);
-        if (rating == null || (!user.admin() && !rating.ownerId().equals(user.id()))) {
-            throw new ApiException(404, "NOT_FOUND", "Rating with id '" + id + "' was not found.");
+
+        long ratingId = parseRatingId(id);
+
+        Rating rating = user.admin()
+                ? ratingRepository.findById(ratingId).orElse(null)
+                : ratingRepository.findByIdAndUser(
+                        ratingId, Long.parseLong(user.id())
+                ).orElse(null);
+
+        if (rating == null) {
+            throw new ApiException(
+                    404, "NOT_FOUND",
+                    "Rating with id '" + id + "' was not found."
+            );
         }
+
         return rating;
     }
 
-    private void checkDuplicate(String ownerId, int movieId, String ignoreId) {
-        for (Rating r : ratings.values()) {
-            if (r.ownerId().equals(ownerId) && r.movieId() == movieId && !r.id().equals(ignoreId)) {
-                throw new ApiException(409, "CONFLICT", "A rating for this movie already exists for this user.");
+    private long parseRatingId(String id) {
+        try {
+            String numericId = id.startsWith("rating_")
+                    ? id.substring("rating_".length())
+                    : id;
+
+            long parsed = Long.parseLong(numericId);
+
+            if (parsed < 1) {
+                throw new NumberFormatException();
             }
+
+            return parsed;
+
+        } catch (NumberFormatException e) {
+            throw new ApiException(
+                    404, "NOT_FOUND",
+                    "Rating with id '" + id + "' was not found."
+            );
         }
     }
+
+    private void checkDuplicate(
+            String ownerId, int movieId, String ignoreId) {
+
+        Long ignoredRatingId = ignoreId == null
+                ? null
+                : parseRatingId(ignoreId);
+
+        boolean duplicate = ratingRepository.existsByUserAndMovie(
+                Long.parseLong(ownerId),
+                movieId,
+                ignoredRatingId
+        );
+
+        if (duplicate) {
+            throw new ApiException(
+                    409,
+                    "CONFLICT",
+                    "A rating for this movie already exists for this user."
+            );
+        }
+    }
+
 
     private RatingInput validate(String body) {
         if (body == null || body.isBlank()) {

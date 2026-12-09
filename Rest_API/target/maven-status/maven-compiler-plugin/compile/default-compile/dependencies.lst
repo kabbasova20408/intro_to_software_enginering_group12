@@ -37,3 +37,4 @@ classpath:C:\Users\User\.m2\repository\com\fasterxml\jackson\dataformat\jackson-
 classpath:C:\Users\User\.m2\repository\com\fasterxml\jackson\datatype\jackson-datatype-jsr310\2.15.2\jackson-datatype-jsr310-2.15.2.jar	122937:1685490334000
 classpath:C:\Users\User\.m2\repository\org\flywaydb\flyway-database-postgresql\10.20.1\flyway-database-postgresql-10.20.1.jar	47433:1729766049000
 classpath:C:\Users\User\.m2\repository\org\mindrot\jbcrypt\0.4\jbcrypt-0.4.jar	17429:1487010211000
+classpath:C:\Users\User\.m2\repository\com\auth0\java-jwt\4.4.0\java-jwt-4.4.0.jar	64477:1680287595000
