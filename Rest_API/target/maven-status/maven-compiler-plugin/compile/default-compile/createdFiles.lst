@@ -1,3 +1,4 @@
+cinematch\MovieList.class
 cinematch\services\JwtService$TokenData.class
 cinematch\ApiException.class
 cinematch\UserAccount.class
@@ -9,15 +10,18 @@ cinematch\AuthRoutes$UserResponse.class
 cinematch\Main.class
 cinematch\AuthRoutes$LoginInput.class
 cinematch\Rating.class
+cinematch\repositories\MovieListRepository.class
 cinematch\Greeting.class
 cinematch\AuthRoutes$LoginResponse.class
 cinematch\RatingRoutes$RatingInput.class
 cinematch\services\JwtService.class
 cinematch\repositories\MovieRepository.class
+cinematch\MovieList$ListType.class
 cinematch\db\DatabaseInitializer.class
 cinematch\Movie.class
 cinematch\MovieRoutes.class
 cinematch\Paging.class
+cinematch\MovieListRoutes.class
 cinematch\Auth.class
 cinematch\Auth$User.class
 cinematch\RatingRoutes.class

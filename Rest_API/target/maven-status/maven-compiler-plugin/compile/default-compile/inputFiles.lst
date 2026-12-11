@@ -6,10 +6,13 @@ C:\Users\User\Desktop\project_Software\intro_to_software_enginering_group12\Rest
 C:\Users\User\Desktop\project_Software\intro_to_software_enginering_group12\Rest_API\src\main\java\cinematch\Greeting.java
 C:\Users\User\Desktop\project_Software\intro_to_software_enginering_group12\Rest_API\src\main\java\cinematch\Main.java
 C:\Users\User\Desktop\project_Software\intro_to_software_enginering_group12\Rest_API\src\main\java\cinematch\Movie.java
+C:\Users\User\Desktop\project_Software\intro_to_software_enginering_group12\Rest_API\src\main\java\cinematch\MovieList.java
+C:\Users\User\Desktop\project_Software\intro_to_software_enginering_group12\Rest_API\src\main\java\cinematch\MovieListRoutes.java
 C:\Users\User\Desktop\project_Software\intro_to_software_enginering_group12\Rest_API\src\main\java\cinematch\MovieRoutes.java
 C:\Users\User\Desktop\project_Software\intro_to_software_enginering_group12\Rest_API\src\main\java\cinematch\Paging.java
 C:\Users\User\Desktop\project_Software\intro_to_software_enginering_group12\Rest_API\src\main\java\cinematch\Rating.java
 C:\Users\User\Desktop\project_Software\intro_to_software_enginering_group12\Rest_API\src\main\java\cinematch\RatingRoutes.java
+C:\Users\User\Desktop\project_Software\intro_to_software_enginering_group12\Rest_API\src\main\java\cinematch\repositories\MovieListRepository.java
 C:\Users\User\Desktop\project_Software\intro_to_software_enginering_group12\Rest_API\src\main\java\cinematch\repositories\MovieRepository.java
 C:\Users\User\Desktop\project_Software\intro_to_software_enginering_group12\Rest_API\src\main\java\cinematch\repositories\RatingRepository.java
 C:\Users\User\Desktop\project_Software\intro_to_software_enginering_group12\Rest_API\src\main\java\cinematch\repositories\UserRepository.java

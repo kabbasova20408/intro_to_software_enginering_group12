@@ -8,6 +8,7 @@ import io.javalin.Javalin;
 import io.javalin.http.Context;
 import org.mindrot.jbcrypt.BCrypt;
 import cinematch.services.JwtService;
+import cinematch.repositories.MovieListRepository;
 
 import java.util.Set;
 
@@ -44,9 +45,15 @@ public class AuthRoutes {
     private final UserRepository userRepository;
     private final ObjectMapper mapper = new ObjectMapper();
     private final JwtService jwtService;
+    private final MovieListRepository movieListRepository;
 
-    public AuthRoutes(UserRepository userRepository, JwtService jwtService) {
+    public AuthRoutes(
+            UserRepository userRepository,
+            MovieListRepository movieListRepository,
+            JwtService jwtService
+    ) {
         this.userRepository = userRepository;
+        this.movieListRepository = movieListRepository;
         this.jwtService = jwtService;
     }
 
@@ -147,6 +154,7 @@ public class AuthRoutes {
                 input.email(),
                 passwordHash
         );
+        movieListRepository.createDefaultLists(user.id());
 
         UserResponse response = new UserResponse(
                 user.id(),
