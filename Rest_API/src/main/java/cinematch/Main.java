@@ -83,6 +83,11 @@ public class Main {
                 movieListRepository,
                 jwtService
         ).register(app);
+        new MovieListRoutes(
+                movieListRepository,
+                movieRepository,
+                jwtService
+        ).register(app);
         app.get("/health", ctx -> Respond.ok(ctx, 200, "Service is healthy.", Map.of("status", "UP")));
 
 

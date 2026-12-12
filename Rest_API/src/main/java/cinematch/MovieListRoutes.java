@@ -49,6 +49,8 @@ public class MovieListRoutes {
         app.get("/api/v1/lists/{id}", this::getList);
         app.put("/api/v1/lists/{id}", this::updateList);
         app.delete("/api/v1/lists/{id}", this::deleteList);
+        app.post("/api/v1/lists/{id}/movies", this::addMovie);
+        app.delete("/api/v1/lists/{id}/movies/{movieId}", this::removeMovie);
 
 
     }
@@ -134,7 +136,11 @@ public class MovieListRoutes {
                 nameNode.asText().trim(),
                 MovieList.ListType.CUSTOM,
                 isPublic
-        );
+        ).orElseThrow(() -> new ApiException(
+                409,
+                "LIMIT_REACHED",
+                "You have reached the maximum limit of 50 lists."
+        ));
 
         Respond.ok(
                 ctx,
@@ -305,9 +311,9 @@ public class MovieListRoutes {
     private void deleteList(Context ctx) {
         Auth.User authUser = ctx.attribute("user");
         long userId = Long.parseLong(authUser.id());
-        
+
         long listId;
-        
+
         try {
             listId = Long.parseLong(ctx.pathParam("id"));
         } catch (NumberFormatException e) {
@@ -315,37 +321,173 @@ public class MovieListRoutes {
                     400, "BAD_REQUEST", "Invalid list ID."
             );
         }
-    
+
         if (listId <= 0) {
             throw new ApiException(
                     400, "BAD_REQUEST", "List ID must be positive."
             );
         }
-    
+
         MovieList existing = movieListRepository.findByIdAndUser(listId, userId)
                 .orElseThrow(() -> new ApiException(
                         404, "NOT_FOUND", "Movie list not found."
                 ));
-            
+
         if (existing.listType() != MovieList.ListType.CUSTOM) {
             throw new ApiException(
                     403, "FORBIDDEN",
                     "Default lists cannot be deleted."
             );
         }
-    
+
         boolean deleted = movieListRepository.delete(listId, userId);
-    
+
         if (!deleted) {
             throw new ApiException(
                     404, "NOT_FOUND", "Movie list not found."
             );
         }
-    
+
         Respond.ok(
                 ctx,
                 200,
                 "Movie list deleted successfully.",
+                null
+        );
+    }
+    private void addMovie(Context ctx) {
+        Auth.User authUser = ctx.attribute("user");
+        long userId = Long.parseLong(authUser.id());
+
+        long listId;
+
+        try {
+            listId = Long.parseLong(ctx.pathParam("id"));
+        } catch (NumberFormatException e) {
+            throw new ApiException(
+                    400, "BAD_REQUEST", "Invalid list ID."
+            );
+        }
+
+        if (listId <= 0) {
+            throw new ApiException(
+                    400, "BAD_REQUEST", "List ID must be positive."
+            );
+        }
+
+        // Check that the list belongs to the authenticated user.
+        movieListRepository.findByIdAndUser(listId, userId)
+                .orElseThrow(() -> new ApiException(
+                        404, "NOT_FOUND", "Movie list not found."
+                ));
+
+        JsonNode json;
+
+        try {
+            json = mapper.readTree(ctx.body());
+        } catch (JsonProcessingException e) {
+            throw new ApiException(
+                    400, "BAD_REQUEST",
+                    "Request body is not valid JSON."
+            );
+        }
+
+        if (json == null || !json.isObject()
+                || json.get("movieId") == null
+                || !json.get("movieId").canConvertToInt()) {
+            throw new ApiException(
+                    400, "BAD_REQUEST",
+                    "A valid movieId is required."
+            );
+        }
+
+        if (json.size() != 1) {
+            throw new ApiException(
+                    400, "BAD_REQUEST",
+                    "Only movieId is allowed."
+            );
+        }
+
+        int movieId = json.get("movieId").asInt();
+
+        if (movieId <= 0) {
+            throw new ApiException(
+                    400, "BAD_REQUEST",
+                    "Movie ID must be positive."
+            );
+        }
+
+        if (!movieRepository.exists(movieId)) {
+            throw new ApiException(
+                    404, "NOT_FOUND",
+                    "Movie not found."
+            );
+        }
+
+        boolean added = movieListRepository.addMovie(
+                listId, userId, movieId
+        );
+
+        if (!added) {
+            throw new ApiException(
+                    409, "CONFLICT",
+                    "This movie is already in the list."
+            );
+        }
+
+        Respond.ok(
+                ctx,
+                201,
+                "Movie added to list successfully.",
+                null
+        );
+    }
+    private void removeMovie(Context ctx) {
+        Auth.User authUser = ctx.attribute("user");
+        long userId = Long.parseLong(authUser.id());
+
+        long listId;
+        int movieId;
+
+        try {
+            listId = Long.parseLong(ctx.pathParam("id"));
+            movieId = Integer.parseInt(ctx.pathParam("movieId"));
+        } catch (NumberFormatException e) {
+            throw new ApiException(
+                    400, "BAD_REQUEST",
+                    "Invalid list ID or movie ID."
+            );
+        }
+
+        if (listId <= 0 || movieId <= 0) {
+            throw new ApiException(
+                    400, "BAD_REQUEST",
+                    "List ID and movie ID must be positive."
+            );
+        }
+
+        // Verify list ownership.
+        movieListRepository.findByIdAndUser(listId, userId)
+                .orElseThrow(() -> new ApiException(
+                        404, "NOT_FOUND",
+                        "Movie list not found."
+                ));
+
+        boolean removed = movieListRepository.removeMovie(
+                listId, userId, movieId
+        );
+
+        if (!removed) {
+            throw new ApiException(
+                    404, "NOT_FOUND",
+                    "Movie was not found in this list."
+            );
+        }
+
+        Respond.ok(
+                ctx,
+                200,
+                "Movie removed from list successfully.",
                 null
         );
     }
