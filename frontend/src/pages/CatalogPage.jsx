@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { listMovies } from '../api/movies';
-import { GENRES, PAGE_SIZE } from '../config';
+import { PAGE_SIZE } from '../config';
 import { SearchIcon } from '../components/Icons';
 import MovieCard from '../components/MovieCard';
 import Pagination from '../components/Pagination';
@@ -17,7 +17,6 @@ const YEAR_PATTERN = /^\d{4}$/;
 export default function CatalogPage() {
   const [params, setParams] = useSearchParams();
   const search = params.get('search') ?? '';
-  const genre = params.get('genre') ?? '';
   const year = params.get('year') ?? '';
   const page = Math.max(1, parseInt(params.get('page') ?? '1', 10) || 1);
 
@@ -66,8 +65,8 @@ export default function CatalogPage() {
   const yearInvalid = yearText.trim() !== '' && !YEAR_PATTERN.test(yearText.trim());
 
   const { data, error, loading, reload } = useAsync(
-    (signal) => listMovies({ search, genre, year, page, perPage: PAGE_SIZE, signal }),
-    [search, genre, year, page]
+    (signal) => listMovies({ search, year, page, perPage: PAGE_SIZE, signal }),
+    [search, year, page]
   );
 
   const totalPages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1;
@@ -81,7 +80,7 @@ export default function CatalogPage() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const hasFilters = Boolean(search || genre || year);
+  const hasFilters = Boolean(search || year);
 
   const clearFilters = () => {
     setSearchText('');
@@ -100,7 +99,7 @@ export default function CatalogPage() {
           <h1 className="catalog__title">
             Browse <span>the catalog</span>
           </h1>
-          <p className="catalog__lead">Search thousands of films by title, genre and year.</p>
+          <p className="catalog__lead">Search thousands of films by title and year.</p>
 
           <div className="filters">
             <label className="filters__search">
@@ -132,31 +131,7 @@ export default function CatalogPage() {
           </div>
           {yearInvalid && <p className="filters__hint">Enter a 4-digit year, for example 2009.</p>}
 
-          <div className="chips" role="group" aria-label="Filter by genre">
-            <button
-              type="button"
-              className={`chip${genre === '' ? ' is-active' : ''}`}
-              style={{ '--from': '#ffd447', '--to': '#ff9f1c' }}
-              onClick={() => update({ genre: null, page: null })}
-            >
-              All genres
-            </button>
-            {GENRES.map((name) => {
-              const theme = themeFor(name);
-              return (
-                <button
-                  key={name}
-                  type="button"
-                  className={`chip${genre === name ? ' is-active' : ''}`}
-                  style={{ '--from': theme.from, '--to': theme.to }}
-                  onClick={() => update({ genre: genre === name ? null : name, page: null })}
-                  aria-pressed={genre === name}
-                >
-                  {name}
-                </button>
-              );
-            })}
-          </div>
+          
         </div>
       </section>
 
@@ -182,7 +157,7 @@ export default function CatalogPage() {
             {data && data.total === 0 ? (
               <StateMessage
                 title="No films match your search"
-                text="Try a different title, another genre or remove the year."
+                text="Try a different title or remove the year."
                 actionLabel="Clear filters"
                 onAction={clearFilters}
               />

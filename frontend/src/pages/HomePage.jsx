@@ -1,6 +1,5 @@
 import { getNewReleases } from '../api/movies';
 import { HERO_SLIDES, MOSAIC_SIZE } from '../config';
-import GenreStrip from '../components/GenreStrip';
 import Hero from '../components/Hero';
 import NewReleases from '../components/NewReleases';
 import SearchPill from '../components/SearchPill';
@@ -67,7 +66,6 @@ export default function HomePage() {
       <Hero movies={featured} />
       <NewReleases movies={data.slice(0, MOSAIC_SIZE)} />
       <Suggestions />
-      <GenreStrip />
       <SearchPill />
     </>
   );

@@ -97,14 +97,13 @@ export default function MovieDetailPage() {
               {movie.genres.map((genre) => {
                 const theme = themeFor(genre);
                 return (
-                  <Link
+                  <span
                     key={genre}
-                    to={`/movies?genre=${encodeURIComponent(genre)}`}
                     className="genre-pill"
                     style={{ '--from': theme.from, '--to': theme.to }}
                   >
                     {genre}
-                  </Link>
+                  </span>
                 );
               })}
             </div>

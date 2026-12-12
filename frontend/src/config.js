@@ -6,26 +6,3 @@ export const HERO_SLIDES = 5;
 export const MOSAIC_SIZE = 5;
 export const PAGE_SIZE = 12;
 export const MAX_COMMENT_LENGTH = 500;
-
-export const GENRES = [
-  'Action',
-  'Adventure',
-  'Animation',
-  'Comedy',
-  'Crime',
-  'Documentary',
-  'Drama',
-  'Family',
-  'Fantasy',
-  'Foreign',
-  'History',
-  'Horror',
-  'Music',
-  'Mystery',
-  'Romance',
-  'Science Fiction',
-  'Thriller',
-  'TV Movie',
-  'War',
-  'Western'
-];
