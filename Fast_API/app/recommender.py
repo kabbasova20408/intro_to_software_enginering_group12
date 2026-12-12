@@ -113,8 +113,8 @@ class Recommender:
     def recommend(self,items:list[tuple[int,int|None]],limit:int=10)->dict:
         seen: set[int] = set()
         unknown :list[int] = []
-        liked_rows: list[int]=[]
-        weights: list[float]=[]
+        weight_of: dict[int,float]={}
+        rated: set[int] =set()
 
         for movie_id,rating in items:
             row= self._row_by_id.get(movie_id)
@@ -122,14 +122,19 @@ class Recommender:
                 unknown.append(movie_id)
                 continue
             seen.add(row)
-            weight = 1.0 if rating is None else (rating-2)/3 if rating>=3 else 0.0
-            if weight>0:
-                liked_rows.append(row)
-                weights.append(weight)
+            if rating is None:
+                if row not in rated:
+                    weight_of[row]=1.0
+            else:
+                weight_of[row]=(rating-2)/3 if rating>=3 else 0.0
+                rated.add(row)
+        liked_rows = [r for r,w in weight_of.items() if w>0]
+        weights =[weight_of[r] for r in liked_rows]
+
         if not liked_rows:
-            scores=self._rating_score.copy()
-            scores[list(seen)]=-1
-            return {"strategy": "popular","items": self._top(scores,limit),"unknown_ids":unknown}
+            scores = self._rating_score.copy()
+            scores[list(seen)] = -1
+            return {"strategy": "popular", "items": self._top(scores, limit), "unknown_ids": unknown}
 
         sims = cosine_similarity(self._count_matrix[liked_rows],self._count_matrix)
         w = np.asarray(weights)
