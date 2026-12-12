@@ -1,0 +1,134 @@
+.catalog__head {
+  position: relative;
+  padding: 8rem 0 2.4rem;
+  isolation: isolate;
+}
+
+.catalog__head::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 55%, transparent 100%);
+  background:
+    radial-gradient(520px 260px at 12% 20%, rgba(255, 107, 157, 0.32), transparent 70%),
+    radial-gradient(560px 280px at 70% 0%, rgba(34, 211, 238, 0.3), transparent 70%),
+    radial-gradient(480px 260px at 96% 80%, rgba(255, 194, 26, 0.22), transparent 70%);
+}
+
+.catalog__title {
+  margin: 0;
+  font-size: clamp(2.4rem, 5vw, 3.8rem);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+}
+
+.catalog__title span {
+  background: linear-gradient(90deg, #ffd447, #ff6b9d 55%, #8b5cf6);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.catalog__lead {
+  margin: 0.5rem 0 1.8rem;
+  color: var(--muted);
+  font-size: 1.05rem;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.9rem;
+  margin-bottom: 1.3rem;
+}
+
+.filters__search,
+.filters__year {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin: 0;
+  padding: 0 1.2rem;
+  height: 3.2rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(8px);
+  transition: border-color 0.25s, box-shadow 0.25s, background 0.25s;
+}
+
+.filters__search {
+  flex: 1 1 320px;
+  max-width: 520px;
+}
+
+.filters__search svg {
+  flex: none;
+  font-size: 1.2rem;
+  color: var(--yellow);
+}
+
+.filters__year {
+  width: 8.5rem;
+}
+
+.filters__search:focus-within,
+.filters__year:focus-within {
+  background: rgba(255, 255, 255, 0.13);
+  border-color: var(--yellow);
+  box-shadow: 0 0 0 4px rgba(255, 194, 26, 0.18);
+}
+
+.filters__year.is-invalid {
+  border-color: #ff6b6b;
+}
+
+.filters input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #fff;
+  font-weight: 700;
+}
+
+.filters input::placeholder {
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.filters__hint {
+  margin: -0.5rem 0 1rem 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #ff9b9b;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.catalog__body {
+  padding-top: 1.5rem;
+}
+
+.catalog__count {
+  margin-bottom: 1.6rem;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.catalog__grid {
+  transition: opacity 0.25s;
+}
+
+.catalog__grid.is-loading {
+  opacity: 0.55;
+  pointer-events: none;
+}
