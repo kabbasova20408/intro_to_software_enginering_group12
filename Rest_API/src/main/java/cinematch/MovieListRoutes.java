@@ -5,6 +5,11 @@ import cinematch.repositories.MovieRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.javalin.Javalin;
 import cinematch.services.JwtService;
+import io.javalin.http.Context;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+
+import java.util.Set;
 
 public class MovieListRoutes {
 
@@ -12,6 +17,10 @@ public class MovieListRoutes {
     private final MovieRepository movieRepository;
     private final JwtService jwtService;
     private final ObjectMapper mapper = new ObjectMapper();
+    private static final Set<String> ALLOWED_CREATE_FIELDS =
+        Set.of("name", "isPublic");
+    private static final Set<String> ALLOWED_UPDATE_FIELDS =
+        Set.of("name", "isPublic");
 
     public MovieListRoutes(
             MovieListRepository movieListRepository,
@@ -22,12 +31,323 @@ public class MovieListRoutes {
         this.movieRepository = movieRepository;
         this.jwtService = jwtService;
     }
+    private record ListDetailResponse(
+        MovieList list,
+        java.util.List<Movie> movies
+    ) {}
 
     public void register(Javalin app) {
 
         app.before("/api/v1/lists", ctx -> Auth.check(ctx, jwtService));
         app.before("/api/v1/lists/*", ctx -> Auth.check(ctx, jwtService));
 
+        
         // Endpoints will be added here.
+        
+        app.get("/api/v1/lists", this::getLists);
+        app.post("/api/v1/lists", this::createList);
+        app.get("/api/v1/lists/{id}", this::getList);
+        app.put("/api/v1/lists/{id}", this::updateList);
+        app.delete("/api/v1/lists/{id}", this::deleteList);
+
+
     }
+
+    private void getLists(Context ctx) {
+        Auth.User authUser = ctx.attribute("user");
+
+        long userId = Long.parseLong(authUser.id());
+
+        var lists = movieListRepository.findAllByUser(userId);
+
+        Respond.ok(
+                ctx,
+                200,
+                "Movie lists retrieved successfully.",
+                lists
+        );
+    }
+    private void createList(Context ctx) {
+        Auth.User authUser = ctx.attribute("user");
+        long userId = Long.parseLong(authUser.id());
+
+        JsonNode json;
+
+        try {
+            json = mapper.readTree(ctx.body());
+        } catch (JsonProcessingException e) {
+            throw new ApiException(
+                    400, "BAD_REQUEST",
+                    "Request body is not valid JSON."
+            );
+        }
+
+        if (json == null || !json.isObject()) {
+            throw new ApiException(
+                    400, "BAD_REQUEST",
+                    "Request body must be a JSON object."
+            );
+        }
+
+        var fields = json.fieldNames();
+
+        while (fields.hasNext()) {
+            String field = fields.next();
+
+            if (!ALLOWED_CREATE_FIELDS.contains(field)) {
+                throw new ApiException(
+                        400, "BAD_REQUEST",
+                        "Unknown field: " + field
+                );
+            }
+        }
+
+        JsonNode nameNode = json.get("name");
+        JsonNode publicNode = json.get("isPublic");
+
+        if (nameNode == null || !nameNode.isTextual()
+                || nameNode.asText().isBlank()) {
+            throw new ApiException(
+                    400, "BAD_REQUEST",
+                    "A valid list name is required."
+            );
+        }
+
+        if (nameNode.asText().trim().length() > 100) {
+            throw new ApiException(
+                    400, "BAD_REQUEST",
+                    "List name must not exceed 100 characters."
+            );
+        }
+
+        if (publicNode != null && !publicNode.isBoolean()) {
+            throw new ApiException(
+                    400, "BAD_REQUEST",
+                    "isPublic must be a boolean."
+            );
+        }
+
+        boolean isPublic = publicNode != null && publicNode.asBoolean();
+
+        MovieList created = movieListRepository.create(
+                userId,
+                nameNode.asText().trim(),
+                MovieList.ListType.CUSTOM,
+                isPublic
+        );
+
+        Respond.ok(
+                ctx,
+                201,
+                "Custom list created successfully.",
+                created
+        );
+    }
+    private void getList(Context ctx) {
+        Auth.User authUser = ctx.attribute("user");
+        long userId = Long.parseLong(authUser.id());
+
+        long listId;
+
+        try {
+            listId = Long.parseLong(ctx.pathParam("id"));
+        } catch (NumberFormatException e) {
+            throw new ApiException(
+                    400, "BAD_REQUEST",
+                    "Invalid list ID."
+            );
+        }
+
+        if (listId <= 0) {
+            throw new ApiException(
+                    400, "BAD_REQUEST",
+                    "List ID must be positive."
+            );
+        }
+
+        MovieList list = movieListRepository.findById(listId)
+                .orElseThrow(() -> new ApiException(
+                        404, "NOT_FOUND",
+                        "Movie list not found."
+                ));
+
+        // Private lists can only be viewed by their owners.
+        if (!list.isPublic() && list.userId() != userId) {
+            throw new ApiException(
+                    404, "NOT_FOUND",
+                    "Movie list not found."
+            );
+        }
+
+        var movieIds = movieListRepository.findMovieIdsByList(listId);
+
+        var movies = movieIds.stream()
+            .map(movieId -> movieRepository.findById(movieId))
+            .filter(java.util.Objects::nonNull)
+            .toList();
+
+        ListDetailResponse response = new ListDetailResponse(
+                list,
+                movies
+        );
+
+        Respond.ok(
+                ctx,
+                200,
+                "Movie list retrieved successfully.",
+                response
+        );
+    }
+    private void updateList(Context ctx) {
+        Auth.User authUser = ctx.attribute("user");
+        long userId = Long.parseLong(authUser.id());
+
+        long listId;
+
+        try {
+            listId = Long.parseLong(ctx.pathParam("id"));
+        } catch (NumberFormatException e) {
+            throw new ApiException(
+                    400, "BAD_REQUEST", "Invalid list ID."
+            );
+        }
+
+        if (listId <= 0) {
+            throw new ApiException(
+                    400, "BAD_REQUEST", "List ID must be positive."
+            );
+        }
+
+        MovieList existing = movieListRepository.findByIdAndUser(listId, userId)
+                .orElseThrow(() -> new ApiException(
+                        404, "NOT_FOUND", "Movie list not found."
+                ));
+
+        if (existing.listType() != MovieList.ListType.CUSTOM) {
+            throw new ApiException(
+                    403, "FORBIDDEN",
+                    "Default lists cannot be modified."
+            );
+        }
+
+        JsonNode json;
+
+        try {
+            json = mapper.readTree(ctx.body());
+        } catch (JsonProcessingException e) {
+            throw new ApiException(
+                    400, "BAD_REQUEST",
+                    "Request body is not valid JSON."
+            );
+        }
+
+        if (json == null || !json.isObject()) {
+            throw new ApiException(
+                    400, "BAD_REQUEST",
+                    "Request body must be a JSON object."
+            );
+        }
+
+        var fields = json.fieldNames();
+
+        while (fields.hasNext()) {
+            String field = fields.next();
+
+            if (!ALLOWED_UPDATE_FIELDS.contains(field)) {
+                throw new ApiException(
+                        400, "BAD_REQUEST",
+                        "Unknown field: " + field
+                );
+            }
+        }
+
+        JsonNode nameNode = json.get("name");
+        JsonNode publicNode = json.get("isPublic");
+
+        if (nameNode == null || !nameNode.isTextual()
+                || nameNode.asText().isBlank()) {
+            throw new ApiException(
+                    400, "BAD_REQUEST",
+                    "A valid list name is required."
+            );
+        }
+
+        if (nameNode.asText().trim().length() > 100) {
+            throw new ApiException(
+                    400, "BAD_REQUEST",
+                    "List name must not exceed 100 characters."
+            );
+        }
+
+        if (publicNode == null || !publicNode.isBoolean()) {
+            throw new ApiException(
+                    400, "BAD_REQUEST",
+                    "isPublic must be a boolean."
+            );
+        }
+
+        MovieList updated = movieListRepository.update(
+                listId,
+                userId,
+                nameNode.asText().trim(),
+                publicNode.asBoolean()
+        ).orElseThrow(() -> new ApiException(
+                404, "NOT_FOUND", "Movie list not found."
+        ));
+
+        Respond.ok(
+                ctx,
+                200,
+                "Movie list updated successfully.",
+                updated
+        );
+    }
+    private void deleteList(Context ctx) {
+        Auth.User authUser = ctx.attribute("user");
+        long userId = Long.parseLong(authUser.id());
+        
+        long listId;
+        
+        try {
+            listId = Long.parseLong(ctx.pathParam("id"));
+        } catch (NumberFormatException e) {
+            throw new ApiException(
+                    400, "BAD_REQUEST", "Invalid list ID."
+            );
+        }
+    
+        if (listId <= 0) {
+            throw new ApiException(
+                    400, "BAD_REQUEST", "List ID must be positive."
+            );
+        }
+    
+        MovieList existing = movieListRepository.findByIdAndUser(listId, userId)
+                .orElseThrow(() -> new ApiException(
+                        404, "NOT_FOUND", "Movie list not found."
+                ));
+            
+        if (existing.listType() != MovieList.ListType.CUSTOM) {
+            throw new ApiException(
+                    403, "FORBIDDEN",
+                    "Default lists cannot be deleted."
+            );
+        }
+    
+        boolean deleted = movieListRepository.delete(listId, userId);
+    
+        if (!deleted) {
+            throw new ApiException(
+                    404, "NOT_FOUND", "Movie list not found."
+            );
+        }
+    
+        Respond.ok(
+                ctx,
+                200,
+                "Movie list deleted successfully.",
+                null
+        );
+    }
+
 }
