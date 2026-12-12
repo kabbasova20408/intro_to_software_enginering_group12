@@ -14,6 +14,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import cinematch.ApiException;
+import cinematch.Movie;
 import cinematch.Rating;
 public class RecommendationService {
 
@@ -38,9 +39,47 @@ public class RecommendationService {
 
         this.mapper = new ObjectMapper();
 
+        
         this.httpClient = HttpClient.newBuilder()
+                .version(HttpClient.Version.HTTP_1_1)
                 .connectTimeout(Duration.ofSeconds(5))
                 .build();
+            
+    }
+
+    /**
+ * Sends the complete movie catalogue from PostgreSQL to FastAPI.
+ */
+    public JsonNode synchronizeCatalogue(List<Movie> movies) {
+
+        if (movies == null || movies.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Cannot synchronize an empty movie catalogue."
+            );
+        }
+
+        String apiKey = System.getenv("AI_INTERNAL_API_KEY");
+
+        if (apiKey == null || apiKey.isBlank()) {
+            throw new IllegalStateException(
+                    "Missing required environment variable: AI_INTERNAL_API_KEY"
+            );
+        }
+
+        // Create the request body: { "movies": [...] }
+        ObjectNode requestBody = mapper.createObjectNode();
+
+        requestBody.set(
+                "movies",
+                mapper.valueToTree(movies)
+        );
+
+        return sendRequest(
+                "/internal/catalogue",
+                "PUT",
+                requestBody,
+                apiKey
+        );
     }
 
     /**
@@ -107,19 +146,35 @@ public class RecommendationService {
     /**
      * Sends an HTTP request to the FastAPI service.
      */
+    
     private JsonNode sendRequest(
             String path,
             String method,
             JsonNode body) {
 
+        return sendRequest(path, method, body, null);
+    }
+
+
+    private JsonNode sendRequest(
+            String path,
+            String method,
+            JsonNode body,
+            String apiKey) {
+
         try {
 
             HttpRequest.Builder builder = HttpRequest.newBuilder()
                     .uri(URI.create(baseUrl + path))
-                    .timeout(Duration.ofSeconds(60))
+                    .timeout(Duration.ofSeconds(120))
                     .header("Accept", "application/json");
 
-            if ("POST".equals(method)) {
+            // Add internal API key when provided.
+            if (apiKey != null && !apiKey.isBlank()) {
+                builder.header("X-Internal-API-Key", apiKey);
+            }
+
+            if ("POST".equals(method) || "PUT".equals(method)) {
 
                 String jsonBody = mapper.writeValueAsString(body);
 
@@ -128,13 +183,24 @@ public class RecommendationService {
                         "application/json"
                 );
 
-                builder.POST(
-                        HttpRequest.BodyPublishers.ofString(jsonBody)
-                );
+                if ("POST".equals(method)) {
+                    builder.POST(
+                            HttpRequest.BodyPublishers.ofString(jsonBody)
+                    );
+                } else {
+                    builder.PUT(
+                            HttpRequest.BodyPublishers.ofString(jsonBody)
+                    );
+                }
 
-            } else {
+            } else if ("GET".equals(method)) {
 
                 builder.GET();
+
+            } else {
+                throw new IllegalArgumentException(
+                        "Unsupported HTTP method: " + method
+                );
             }
 
             HttpRequest request = builder.build();
@@ -146,25 +212,16 @@ public class RecommendationService {
 
             int statusCode = response.statusCode();
 
-            // Handle unsuccessful responses from FastAPI.
             if (statusCode < 200 || statusCode >= 300) {
-
-                if (statusCode == 404) {
-                    throw new ApiException(
-                            404,
-                            "MOVIE_NOT_FOUND",
-                            "The requested movie was not found by the AI service."
-                    );
-                }
 
                 throw new ApiException(
                         502,
                         "AI_SERVICE_ERROR",
-                        "The AI service returned an unsuccessful response."
+                        "AI service returned HTTP " + statusCode
+                                + ": " + response.body()
                 );
             }
 
-            // Convert the response JSON into a JsonNode.
             return mapper.readTree(response.body());
 
         } catch (InterruptedException e) {
@@ -174,7 +231,7 @@ public class RecommendationService {
             throw new ApiException(
                     502,
                     "AI_SERVICE_INTERRUPTED",
-                    "The connection to the AI service was interrupted."
+                    "Connection to AI service was interrupted."
             );
 
         } catch (IOException e) {
@@ -182,8 +239,9 @@ public class RecommendationService {
             throw new ApiException(
                     502,
                     "AI_SERVICE_UNAVAILABLE",
-                    "Could not communicate with the AI service."
+                    "Could not communicate with AI service."
             );
         }
     }
+
 }

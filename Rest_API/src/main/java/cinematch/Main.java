@@ -59,6 +59,17 @@ public class Main {
         }
 
         System.out.println("CineMatch database initialized successfully!");
+        // Synchronize PostgreSQL movie catalogue with FastAPI.
+        System.out.println("Synchronizing movie catalogue with AI service...");
+            
+        var syncResult = recommendationService.synchronizeCatalogue(
+                movieRepository.findAll()
+        );
+        
+        System.out.println(
+                "AI catalogue synchronization completed. Movies loaded: "
+                        + syncResult.path("movies_loaded").asInt()
+        );
 
         Javalin app = Javalin.create(config -> {
             config.http.prefer405over404 = true;
