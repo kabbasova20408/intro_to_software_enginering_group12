@@ -1,22 +1,24 @@
 package cinematch;
 
-import io.javalin.Javalin;
-import io.javalin.http.HttpResponseException;
 import java.util.Map;
-import cinematch.config.DatabaseConfig;
-import cinematch.db.DatabaseInitializer;
-import cinematch.repositories.MovieRepository;
-import cinematch.services.MovieImporter;
-import cinematch.repositories.UserRepository;
-import cinematch.services.JwtService;
-import cinematch.repositories.RatingRepository;
-import cinematch.repositories.MovieListRepository;
-import cinematch.services.TelegramNotificationService;
-
-import com.zaxxer.hikari.HikariDataSource;
 
 import org.jdbi.v3.core.Jdbi;
 import org.jdbi.v3.postgres.PostgresPlugin;
+
+import com.zaxxer.hikari.HikariDataSource;
+
+import cinematch.config.DatabaseConfig;
+import cinematch.db.DatabaseInitializer;
+import cinematch.repositories.MovieListRepository;
+import cinematch.repositories.MovieRepository;
+import cinematch.repositories.RatingRepository;
+import cinematch.repositories.UserRepository;
+import cinematch.services.JwtService;
+import cinematch.services.MovieImporter;
+import cinematch.services.RecommendationService;
+import cinematch.services.TelegramNotificationService;
+import io.javalin.Javalin;
+import io.javalin.http.HttpResponseException;
 
 public class Main {
 
@@ -38,7 +40,11 @@ public class Main {
         new TelegramNotificationService();
         MovieListRepository movieListRepository = new MovieListRepository(jdbi);
 
+        
+
         MovieRepository movieRepository = new MovieRepository(jdbi);
+        RecommendationService recommendationService =
+        new RecommendationService();
 
         MovieImporter movieImporter = new MovieImporter(movieRepository);
 
@@ -81,6 +87,11 @@ public class Main {
         Greeting.register(app);
         new MovieRoutes(movieRepository).register(app);
         new RatingRoutes(movieRepository, ratingRepository, jwtService).register(app);
+        new RecommendationRoutes(
+                ratingRepository,
+                recommendationService,
+                jwtService
+        ).register(app);
         new AuthRoutes(
                 userRepository,
                 movieListRepository,

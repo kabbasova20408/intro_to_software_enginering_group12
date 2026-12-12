@@ -1,23 +1,31 @@
 from __future__ import annotations
 
-import os,asyncio,time
+import os
+import asyncio
+import time
+import secrets
+
+
 from collections import deque
 from contextlib import asynccontextmanager
-from pathlib import Path
 from typing import Literal
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import (
+    FastAPI,
+    HTTPException,
+    Query,
+    Request,
+    Header,
+)
 from fastapi.concurrency import run_in_threadpool
-from pydantic import BaseModel,Field
+from pydantic import BaseModel, Field, ConfigDict
 
 from .gemini import GeminiExplainer
 from .recommender import MovieNotFound, Recommender
 
 load_dotenv()
 
-DATA_DIR = Path(os.getenv("DATA_DIR", Path(__file__).resolve().parent.parent / "data"))
-MOVIES_CSV = DATA_DIR / "tmdb_5000_movies.csv"
 MAX_EXPLAINED=5
 DEMO_DELAY_MS = int(os.getenv("DEMO_DELAY_MS","0"))
 
@@ -28,6 +36,46 @@ class Movie(BaseModel):
     year: int |None = None
     genres: list[str] =[]
     vote_average:float| None=None
+
+class CatalogMovie(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+        extra="ignore"
+    )
+
+    id: int
+    title: str
+
+    overview: str | None = None
+
+    genres: list[str] = Field(default_factory=list)
+    keywords: list[str] = Field(default_factory=list)
+
+    release_date: str | None = Field(
+        default=None,
+        alias="releaseDate"
+    )
+
+    year: int | None = None
+
+    vote_average: float | None = Field(
+        default=None,
+        alias="voteAverage"
+    )
+
+    vote_count: int | None = Field(
+        default=None,
+        alias="voteCount"
+    )
+
+    popularity: float | None = None
+
+
+class CatalogSyncRequest(BaseModel):
+    movies: list[CatalogMovie] = Field(
+        min_length=1,
+        max_length=10000
+    )
 
 class ScoredMovie(Movie):
     score: float
@@ -72,12 +120,31 @@ stats=Stats()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    app.state.model = Recommender(MOVIES_CSV)
-    app.state.gemini= GeminiExplainer()
+
+    # Wait for Java to synchronize the movie catalogue.
+    app.state.model = None
+
+    app.state.gemini = GeminiExplainer()
+
+    print("CineMatch AI started. Waiting for movie catalogue from Java.")
+
     yield
+
     await app.state.gemini.close()
 
 app = FastAPI(title="CineMatch AI Service",version ="1.0.0",lifespan = lifespan)
+
+def get_model(request: Request) -> Recommender:
+
+    model = request.app.state.model
+
+    if model is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Movie catalogue has not been synchronized yet."
+        )
+
+    return model
 
 @app.middleware("http")
 async def count_errors(request:Request,call_next):
@@ -90,9 +157,76 @@ async def count_errors(request:Request,call_next):
         if status>=500:
             stats.errors_5xx.add()
 
-@app.get("/health", tags= ["monitoring"])
+@app.get("/health", tags=["monitoring"])
 def health(request: Request):
-    return {"status": "ok","movies": request.app.state.model.size}
+
+    model = request.app.state.model
+
+    if model is None:
+        return {
+            "status": "waiting_for_catalogue",
+            "movies": 0
+        }
+
+    return {
+        "status": "ok",
+        "movies": model.size
+    }
+
+@app.put("/internal/catalogue", tags=["internal"])
+def synchronize_catalogue(
+    request: Request,
+    body: CatalogSyncRequest,
+    x_internal_api_key: str | None = Header(
+        default=None,
+        alias="X-Internal-API-Key"
+    ),
+):
+
+    expected_key = os.getenv("AI_INTERNAL_API_KEY")
+
+    if not expected_key:
+        raise HTTPException(
+            status_code=503,
+            detail="AI internal API key is not configured."
+        )
+
+    if (
+        not x_internal_api_key
+        or not secrets.compare_digest(
+            x_internal_api_key,
+            expected_key
+        )
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Invalid internal API key."
+        )
+
+    movies = [
+        movie.model_dump()
+        for movie in body.movies
+    ]
+
+    try:
+
+        # Build the new model before replacing the current one.
+        new_model = Recommender(movies)
+
+        request.app.state.model = new_model
+
+    except Exception as e:
+
+        raise HTTPException(
+            status_code=400,
+            detail=f"Could not load movie catalogue: {str(e)}"
+        )
+
+    return {
+        "status": "success",
+        "movies_loaded": new_model.size,
+        "features": new_model.n_features
+    }
 
 @app.get("/stats",tags=["monitoring"])
 def get_stats(request:Request):
@@ -111,25 +245,30 @@ def get_stats(request:Request):
 def popular(request:Request,limit: int = Query(10,ge=1,le=50),
             sort:Literal["popularity","rating"] =Query("popularity",description="TMDB popularity, or IMDB weighted rating")
 )-> dict[str,list[ScoredMovie]]:
-    return {"items": request.app.state.model.popular(limit,sort)}
+    return {"items": get_model(request).popular(limit, sort)}
 
 @app.get("/movies/{movie_id}/similar", tags= ["recommendations"])
 def similar(request:Request,movie_id:int,limit:int = Query(10,ge=1,le=50))->dict[str,list[ScoredMovie]]:
     try:
-        return {"items":request.app.state.model.similar(movie_id,limit)}
+        return {"items": get_model(request).similar(movie_id, limit)}
     except MovieNotFound:
         raise HTTPException(404,f"Movie {movie_id} not found")
 
 @app.get("/search", tags = ["recommendations"])
 def search(request:Request,q:str=Query(...,min_length = 3, max_length =300),
            limit:int = Query(10,ge=1,le=50)) -> dict[str,list[ScoredMovie]]:
-    return {"items": request.app.state.model.search(q,limit)}
+    return {"items": get_model(request).search(q, limit)}
 
 @app.post("/recommend",response_model=RecommendResponse,tags=["recommendations"])
 async def recommend(request:Request,body: RecommendRequest):
     started = time.perf_counter()
     pairs_in = [(i.movie_id, i.rating) for i in body.items]
-    result = await run_in_threadpool(request.app.state.model.recommend, pairs_in, body.limit)
+    model = get_model(request)
+    result = await run_in_threadpool(
+        model.recommend,
+        pairs_in,
+        body.limit
+    )
     if DEMO_DELAY_MS:
         await asyncio.sleep(DEMO_DELAY_MS / 1000)
     stats.recommend_ms.add((time.perf_counter() - started) * 1000)
