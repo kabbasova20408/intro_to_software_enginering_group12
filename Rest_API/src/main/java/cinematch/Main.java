@@ -28,23 +28,26 @@ public class Main {
 
         // Initialize JDBI
         Jdbi jdbi = Jdbi.create(dataSource)
-                .installPlugin(new PostgresPlugin());
-
-        System.out.println("Starting movie import...");
-
-        MovieRepository movieRepository = new MovieRepository(jdbi);
-
-        MovieImporter movieImporter = new MovieImporter(movieRepository);
-
+        .installPlugin(new PostgresPlugin());
+        
         RatingRepository ratingRepository = new RatingRepository(jdbi);
         UserRepository userRepository = new UserRepository(jdbi);
         JwtService jwtService = new JwtService();
         MovieListRepository movieListRepository = new MovieListRepository(jdbi);
 
-        System.out.println("MovieImporter created.");
+        MovieRepository movieRepository = new MovieRepository(jdbi);
 
-        int importedCount = movieImporter.importAll();
-        System.out.println("Movie import completed. Total movies: " + importedCount);
+        MovieImporter movieImporter = new MovieImporter(movieRepository);
+
+        if (!movieRepository.hasMovies()) {
+            System.out.println("Movies table is empty. Starting movie import...");
+        
+            int importedCount = movieImporter.importAll();
+        
+            System.out.println("Movie import completed. Total movies: " + importedCount);
+        } else {
+            System.out.println("Movies already exist in database. Skipping import.");
+        }
 
         System.out.println("CineMatch database initialized successfully!");
 

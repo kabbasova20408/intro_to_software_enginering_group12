@@ -309,5 +309,16 @@ private List<Movie> loadMovies(Integer movieId) {
                 .execute();
     }
 
+    public boolean hasMovies() {
+        return jdbi.withHandle(handle ->
+                handle.createQuery("""
+                        SELECT EXISTS (
+                            SELECT 1 FROM movies
+                        )
+                        """)
+                        .mapTo(Boolean.class)
+                        .one()
+        );
+    }
     
 }
