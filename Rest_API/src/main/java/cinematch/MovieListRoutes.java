@@ -1,15 +1,16 @@
 package cinematch;
 
-import cinematch.repositories.MovieListRepository;
-import cinematch.repositories.MovieRepository;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import io.javalin.Javalin;
-import cinematch.services.JwtService;
-import io.javalin.http.Context;
+import java.util.Set;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
-import java.util.Set;
+import cinematch.repositories.MovieListRepository;
+import cinematch.repositories.MovieRepository;
+import cinematch.services.JwtService;
+import io.javalin.Javalin;
+import io.javalin.http.Context;
 
 public class MovieListRoutes {
 
@@ -35,17 +36,20 @@ public class MovieListRoutes {
         MovieList list,
         java.util.List<Movie> movies
     ) {}
+    private Auth.User requireAuth(Context ctx) {
+        Auth.check(ctx, jwtService);
+        return ctx.attribute("user");
+    }
 
     public void register(Javalin app) {
 
-        app.before("/api/v1/lists", ctx -> Auth.check(ctx, jwtService));
-        app.before("/api/v1/lists/*", ctx -> Auth.check(ctx, jwtService));
 
         
         // Endpoints will be added here.
         
         app.get("/api/v1/lists", this::getLists);
         app.post("/api/v1/lists", this::createList);
+        app.get("/api/v1/lists/public", this::getPublicLists);
         app.get("/api/v1/lists/{id}", this::getList);
         app.put("/api/v1/lists/{id}", this::updateList);
         app.delete("/api/v1/lists/{id}", this::deleteList);
@@ -54,9 +58,19 @@ public class MovieListRoutes {
 
 
     }
+    private void getPublicLists(Context ctx) {
+        var lists = movieListRepository.findAllPublic();
+
+        Respond.ok(
+            ctx,
+            200,
+            "Public movie lists retrieved successfully.",
+            lists
+        );
+    }
 
     private void getLists(Context ctx) {
-        Auth.User authUser = ctx.attribute("user");
+        Auth.User authUser = requireAuth(ctx);
 
         long userId = Long.parseLong(authUser.id());
 
@@ -70,7 +84,8 @@ public class MovieListRoutes {
         );
     }
     private void createList(Context ctx) {
-        Auth.User authUser = ctx.attribute("user");
+        Auth.User authUser = requireAuth(ctx);
+
         long userId = Long.parseLong(authUser.id());
 
         JsonNode json;
@@ -150,8 +165,12 @@ public class MovieListRoutes {
         );
     }
     private void getList(Context ctx) {
-        Auth.User authUser = ctx.attribute("user");
-        long userId = Long.parseLong(authUser.id());
+        String authorization = ctx.header("Authorization");
+        Auth.User authUser = null;
+
+        if (authorization != null && !authorization.isBlank()) {
+            authUser = requireAuth(ctx);
+        }
 
         long listId;
 
@@ -178,7 +197,9 @@ public class MovieListRoutes {
                 ));
 
         // Private lists can only be viewed by their owners.
-        if (!list.isPublic() && list.userId() != userId) {
+        if (!list.isPublic()
+            && (authUser == null
+            || list.userId() != Long.parseLong(authUser.id()))) {
             throw new ApiException(
                     404, "NOT_FOUND",
                     "Movie list not found."
@@ -205,7 +226,7 @@ public class MovieListRoutes {
         );
     }
     private void updateList(Context ctx) {
-        Auth.User authUser = ctx.attribute("user");
+        Auth.User authUser = requireAuth(ctx);
         long userId = Long.parseLong(authUser.id());
 
         long listId;
@@ -309,7 +330,7 @@ public class MovieListRoutes {
         );
     }
     private void deleteList(Context ctx) {
-        Auth.User authUser = ctx.attribute("user");
+        Auth.User authUser = requireAuth(ctx);
         long userId = Long.parseLong(authUser.id());
 
         long listId;
@@ -356,7 +377,7 @@ public class MovieListRoutes {
         );
     }
     private void addMovie(Context ctx) {
-        Auth.User authUser = ctx.attribute("user");
+        Auth.User authUser = requireAuth(ctx);
         long userId = Long.parseLong(authUser.id());
 
         long listId;
@@ -443,7 +464,7 @@ public class MovieListRoutes {
         );
     }
     private void removeMovie(Context ctx) {
-        Auth.User authUser = ctx.attribute("user");
+        Auth.User authUser = requireAuth(ctx);
         long userId = Long.parseLong(authUser.id());
 
         long listId;

@@ -25,3 +25,12 @@ replay_pid*
 
 
 **/target/
+
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Local configuration containing secrets
+application-local.properties

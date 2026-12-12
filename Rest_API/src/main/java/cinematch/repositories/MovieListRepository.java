@@ -1,13 +1,13 @@
 package cinematch.repositories;
 
-import cinematch.MovieList;
-import cinematch.MovieList.ListType;
-
-import org.jdbi.v3.core.Jdbi;
-
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
+
+import org.jdbi.v3.core.Jdbi;
+
+import cinematch.MovieList;
+import cinematch.MovieList.ListType;
 
 public class MovieListRepository {
 
@@ -17,6 +17,29 @@ public class MovieListRepository {
     public MovieListRepository(Jdbi jdbi) {
         this.jdbi = jdbi;
     }
+    
+    public List<MovieList> findAllPublic() {
+        return jdbi.withHandle(handle ->
+            handle.createQuery("""
+                SELECT id, user_id, name, list_type, is_public,
+                       created_at, updated_at
+                FROM movie_lists
+                WHERE is_public = TRUE
+                ORDER BY created_at DESC
+                """)
+                .map((rs, ctx) -> mapMovieList(
+                    rs.getLong("id"),
+                    rs.getLong("user_id"),
+                    rs.getString("name"),
+                    rs.getString("list_type"),
+                    rs.getBoolean("is_public"),
+                    rs.getObject("created_at", OffsetDateTime.class),
+                    rs.getObject("updated_at", OffsetDateTime.class)
+                ))
+                .list()
+        );
+    }
+
 
     // Create a new movie list
     public Optional<MovieList> create(
@@ -24,9 +47,9 @@ public class MovieListRepository {
             String name,
             ListType listType,
             boolean isPublic) {
-            
+
         return jdbi.inTransaction(handle -> {
-        
+
             // Lock the user row to prevent concurrent list creation.
             handle.createQuery("""
                     SELECT id
@@ -37,7 +60,7 @@ public class MovieListRepository {
                     .bind("userId", userId)
                     .mapTo(Long.class)
                     .one();
-                
+
             // Count the user's existing lists.
             long listCount = handle.createQuery("""
                     SELECT COUNT(*)
@@ -47,11 +70,11 @@ public class MovieListRepository {
                     .bind("userId", userId)
                     .mapTo(Long.class)
                     .one();
-                
+
             if (listCount >= MAX_LISTS_PER_USER) {
                 return Optional.<MovieList>empty();
             }
-        
+
             // Insert the new list.
             return Optional.of(handle.createQuery("""
                     INSERT INTO movie_lists (

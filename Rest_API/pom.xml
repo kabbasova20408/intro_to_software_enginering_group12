@@ -99,12 +99,22 @@
   <build>
     <plugins>
       <plugin>
-        <groupId>org.codehaus.mojo</groupId>
-        <artifactId>exec-maven-plugin</artifactId>
-        <version>3.3.0</version>
-        <configuration>
-          <mainClass>cinematch.Main</mainClass>
-        </configuration>
+          <groupId>org.codehaus.mojo</groupId>
+          <artifactId>exec-maven-plugin</artifactId>
+          <version>3.3.0</version>
+      
+          <configuration>
+              <mainClass>cinematch.Main</mainClass>
+          </configuration>
+      
+          <executions>
+              <execution>
+                  <id>monitoring</id>
+                  <configuration>
+                      <mainClass>cinematch.MonitoringMain</mainClass>
+                  </configuration>
+              </execution>
+          </executions>
       </plugin>
     </plugins>
   </build>

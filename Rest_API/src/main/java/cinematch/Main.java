@@ -11,6 +11,7 @@ import cinematch.repositories.UserRepository;
 import cinematch.services.JwtService;
 import cinematch.repositories.RatingRepository;
 import cinematch.repositories.MovieListRepository;
+import cinematch.services.TelegramNotificationService;
 
 import com.zaxxer.hikari.HikariDataSource;
 
@@ -33,6 +34,8 @@ public class Main {
         RatingRepository ratingRepository = new RatingRepository(jdbi);
         UserRepository userRepository = new UserRepository(jdbi);
         JwtService jwtService = new JwtService();
+        TelegramNotificationService telegramNotificationService =
+        new TelegramNotificationService();
         MovieListRepository movieListRepository = new MovieListRepository(jdbi);
 
         MovieRepository movieRepository = new MovieRepository(jdbi);
