@@ -1,0 +1,2 @@
+-- Nullable: some movies have no poster on TMDB.
+ALTER TABLE movies ADD COLUMN IF NOT EXISTS poster_url TEXT;

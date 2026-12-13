@@ -57,6 +57,10 @@ public class Main {
         } else {
             System.out.println("Movies already exist in database. Skipping import.");
         }
+        int postersFilled = movieImporter.fillMissingPosters();
+        if (postersFilled > 0) {
+            System.out.println("Poster URLs added to " + postersFilled + " movies.");
+        }
 
         System.out.println("CineMatch database initialized successfully!");
         // Synchronize PostgreSQL movie catalogue with FastAPI.

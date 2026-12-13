@@ -53,7 +53,7 @@ private List<Movie> loadMovies(Integer movieId) {
                     id, title, original_title, overview, tagline,
                     release_date, year, runtime, vote_average,
                     vote_count, popularity, original_language,
-                    budget, revenue, homepage, status
+                    budget, revenue, homepage, status, poster_url
                 FROM movies
                 """ + (movieId != null ? " WHERE id = :movieId" : "")
                     + " ORDER BY id";
@@ -91,7 +91,8 @@ private List<Movie> loadMovies(Integer movieId) {
                     rs.getObject("budget", Long.class),
                     rs.getObject("revenue", Long.class),
                     rs.getString("homepage"),
-                    rs.getString("status")
+                    rs.getString("status"),
+                    rs.getString("poster_url")
             );
         }).list();
 
@@ -162,7 +163,8 @@ private List<Movie> loadMovies(Integer movieId) {
                     movie.budget(),
                     movie.revenue(),
                     movie.homepage(),
-                    movie.status()
+                    movie.status(),
+                    movie.posterUrl()
             ));
         }
 
@@ -210,13 +212,13 @@ private List<Movie> loadMovies(Integer movieId) {
                     id, title, original_title, overview, tagline,
                     release_date, year, runtime, vote_average,
                     vote_count, popularity, original_language,
-                    budget, revenue, homepage, status
+                    budget, revenue, homepage, status, poster_url
                 )
                 VALUES (
                     :id, :title, :originalTitle, :overview, :tagline,
                     :releaseDate, :year, :runtime, :voteAverage,
                     :voteCount, :popularity, :originalLanguage,
-                    :budget, :revenue, :homepage, :status
+                    :budget, :revenue, :homepage, :status, :posterUrl
                 )
                 ON CONFLICT (id) DO UPDATE SET
                     title = EXCLUDED.title,
@@ -233,7 +235,8 @@ private List<Movie> loadMovies(Integer movieId) {
                     budget = EXCLUDED.budget,
                     revenue = EXCLUDED.revenue,
                     homepage = EXCLUDED.homepage,
-                    status = EXCLUDED.status
+                    status = EXCLUDED.status,
+                    poster_url = COALESCE(movies.poster_url, EXCLUDED.poster_url)
                 """)
                 .bind("id", movie.id())
                 .bind("title", movie.title())
@@ -252,6 +255,7 @@ private List<Movie> loadMovies(Integer movieId) {
                 .bind("revenue", movie.revenue())
                 .bind("homepage", movie.homepage())
                 .bind("status", movie.status())
+                .bind("posterUrl", movie.posterUrl())
                 .execute();
         
     }
@@ -321,4 +325,31 @@ private List<Movie> loadMovies(Integer movieId) {
         );
     }
     
+
+    public int fillMissingPosterUrls(Map<Integer, String> posterUrls) {
+        return jdbi.inTransaction(handle -> {
+            List<Integer> missingIds = handle.createQuery(
+                            "SELECT id FROM movies WHERE poster_url IS NULL")
+                    .mapTo(Integer.class)
+                    .list();
+
+            var batch = handle.prepareBatch("""
+                    UPDATE movies SET poster_url = :url
+                    WHERE id = :id AND poster_url IS NULL
+                    """);
+
+            int count = 0;
+            for (Integer id : missingIds) {
+                String url = posterUrls.get(id);
+                if (url != null) {
+                    batch.bind("id", id).bind("url", url).add();
+                    count++;
+                }
+            }
+            if (count > 0) {
+                batch.execute();
+            }
+            return count;
+        });
+    }
 }

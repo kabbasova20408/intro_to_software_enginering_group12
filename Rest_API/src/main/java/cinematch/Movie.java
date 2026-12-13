@@ -20,5 +20,6 @@ public record Movie(
         Long budget,
         Long revenue,
         String homepage,
-        String status) {
+        String status,
+        String posterUrl) {
 }

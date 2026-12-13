@@ -17,7 +17,9 @@ import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class MovieImporter {
 
@@ -29,6 +31,7 @@ public class MovieImporter {
     }
 
     public int importAll() {
+        Map<Integer, String> posterUrls = loadPosterUrls();
 
         InputStream input = MovieImporter.class
                 .getClassLoader()
@@ -90,7 +93,9 @@ public class MovieImporter {
                         toLong(record.get("budget")),
                         toLong(record.get("revenue")),
                         text(record.get("homepage")),
-                        text(record.get("status"))
+                        text(record.get("status")),
+                        posterUrls.get(id)
+
                 );
 
                 movieRepository.importMovie(movie, genres, keywords);
@@ -179,5 +184,50 @@ public class MovieImporter {
         } catch (NumberFormatException e) {
             return null;
         }
+    }
+        /** For a database that already has movies: fill only the missing poster URLs. */
+    public int fillMissingPosters() {
+        Map<Integer, String> posterUrls = loadPosterUrls();
+        if (posterUrls.isEmpty()) {
+            return 0;
+        }
+        return movieRepository.fillMissingPosterUrls(posterUrls);
+    }
+
+    /** Reads data/movie_posters.csv (id,poster_url). A missing file is not an error. */
+    private Map<Integer, String> loadPosterUrls() {
+        Map<Integer, String> result = new HashMap<>();
+
+        InputStream input = MovieImporter.class
+                .getClassLoader()
+                .getResourceAsStream("data/movie_posters.csv");
+
+        if (input == null) {
+            System.out.println("No data/movie_posters.csv found. Movies will have no posters.");
+            return result;
+        }
+
+        CSVFormat format = CSVFormat.DEFAULT.builder()
+                .setHeader()
+                .setSkipHeaderRecord(true)
+                .build();
+
+        try (Reader reader = new InputStreamReader(input, StandardCharsets.UTF_8);
+             CSVParser parser = format.parse(reader)) {
+
+            for (CSVRecord record : parser) {
+                Integer id = toInt(record.get("id"));
+                String url = text(record.get("poster_url"));
+
+                if (id != null && url != null
+                        && url.startsWith("https://image.tmdb.org/")) {
+                    result.put(id, url);
+                }
+            }
+        } catch (IOException e) {
+            throw new RuntimeException("Could not read the poster CSV file.", e);
+        }
+
+        return result;
     }
 }
