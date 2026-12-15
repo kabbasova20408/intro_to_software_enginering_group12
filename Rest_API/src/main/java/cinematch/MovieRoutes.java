@@ -36,9 +36,22 @@ public class MovieRoutes {
 
         List<Movie> result = new ArrayList<>();
         for (Movie m : movieRepository.findAll()) {
-            if (search != null && !search.isBlank()
-                    && (m.title() == null || !m.title().toLowerCase().contains(search.trim().toLowerCase()))) {
-                continue;
+            if (search != null && !search.isBlank()) {
+                String term = search.trim().toLowerCase();
+                    
+                boolean matches =
+                        (m.title() != null && m.title().toLowerCase().contains(term))
+                        || (m.originalTitle() != null && m.originalTitle().toLowerCase().contains(term))
+                        || (m.overview() != null && m.overview().toLowerCase().contains(term))
+                        || (m.tagline() != null && m.tagline().toLowerCase().contains(term))
+                        || m.genres().stream().anyMatch(g ->
+                                g.toLowerCase().contains(term))
+                        || m.keywords().stream().anyMatch(k ->
+                                k.toLowerCase().contains(term));
+                        
+                if (!matches) {
+                    continue;
+                }
             }
             if (genre != null && !genre.isBlank()
                     && m.genres().stream().noneMatch(g -> g.equalsIgnoreCase(genre.trim()))) {
