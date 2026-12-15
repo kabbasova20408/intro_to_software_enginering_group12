@@ -2,6 +2,7 @@
 package cinematch;
 
 import cinematch.repositories.RatingRepository;
+import cinematch.repositories.MovieRepository;
 import cinematch.services.JwtService;
 import cinematch.services.RecommendationService;
 
@@ -19,6 +20,7 @@ import java.util.Map;
 public class RecommendationRoutes {
 
     private final RatingRepository ratingRepository;
+    private final MovieRepository movieRepository;
     private final RecommendationService recommendationService;
     private final JwtService jwtService;
 
@@ -26,10 +28,12 @@ public class RecommendationRoutes {
 
     public RecommendationRoutes(
             RatingRepository ratingRepository,
+            MovieRepository movieRepository,
             RecommendationService recommendationService,
             JwtService jwtService) {
 
         this.ratingRepository = ratingRepository;
+        this.movieRepository = movieRepository;
         this.recommendationService = recommendationService;
         this.jwtService = jwtService;
     }
@@ -146,6 +150,15 @@ public class RecommendationRoutes {
                     item,
                     new TypeReference<Map<String, Object>>() {}
             );
+            // Retrieve the complete movie from PostgreSQL.
+            // FastAPI returns recommendation data but does not include posterUrl.
+            int movieId = item.path("id").asInt();
+                    
+            Movie fullMovie = movieRepository.findById(movieId);
+                    
+            if (fullMovie != null) {
+                movie.put("posterUrl", fullMovie.posterUrl());
+            }
 
             // Convert Python's snake_case to React's camelCase.
             Object voteAverage = movie.remove("vote_average");

@@ -104,6 +104,7 @@ public class Main {
         new RatingRoutes(movieRepository, ratingRepository, jwtService).register(app);
         new RecommendationRoutes(
                 ratingRepository,
+                movieRepository,
                 recommendationService,
                 jwtService
         ).register(app);
