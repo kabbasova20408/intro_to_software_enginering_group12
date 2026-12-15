@@ -70,7 +70,7 @@ public class RecommendationRoutes {
         JsonNode response = recommendationService.recommend(
                 ratings,
                 10,
-                false
+                true
         );
 
         // Extract the items array and adapt it for React.
