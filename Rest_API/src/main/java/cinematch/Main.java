@@ -76,7 +76,41 @@ public class Main {
         );
 
         Javalin app = Javalin.create(config -> {
-            config.http.prefer405over404 = true;
+                    config.http.prefer405over404 = true;
+                });
+                // Start measuring backend request duration.
+        app.before(ctx -> {
+            ctx.attribute("requestStartTime", System.nanoTime());
+        });
+
+        // Record completed backend requests.
+        app.after(ctx -> {
+            Long start = ctx.attribute("requestStartTime");
+        
+            if (start != null) {
+                long durationMs =
+                        (System.nanoTime() - start) / 1_000_000;
+            
+                BackendMonitoringStats.record(
+                        ctx.statusCode(),
+                        durationMs
+                );
+            }
+        });
+
+        app.get("/monitoring/stats", ctx -> {
+            Respond.ok(
+                    ctx,
+                    200,
+                    "Backend monitoring statistics.",
+                    Map.of(
+                            "errors_5xx_last_5m",
+                            BackendMonitoringStats.getErrors5xxLast5m(),
+                    
+                            "backend_latency_ms_avg_5m",
+                            BackendMonitoringStats.getAverageLatencyLast5m()
+                    )
+            );
         });
 
         app.get("/health/db", ctx -> {

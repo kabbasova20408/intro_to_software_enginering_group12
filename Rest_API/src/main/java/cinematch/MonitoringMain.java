@@ -29,7 +29,10 @@ public class MonitoringMain {
     private static final int AI_FAILURE_LIMIT = 3;
     private static final int MAX_SERVER_ERRORS_5M = 10;
     private static final double MAX_RECOMMEND_MS_5M = 3000;
+    private static final int MAX_BACKEND_ERRORS_5M = 10;
+    private static final double MAX_BACKEND_LATENCY_MS_5M = 3000;
     private static final double MAX_GEMINI_FAILURE_RATE_10M = 0.10;
+
 
     private final TelegramNotificationService telegram;
     private final HttpClient httpClient;
@@ -70,6 +73,8 @@ public class MonitoringMain {
             boolean backendUp = checkHealth("backend", BACKEND_URL + "/health", BACKEND_FAILURE_LIMIT);
             if (backendUp) {
                 checkHealth("database", BACKEND_URL + "/health/db", DATABASE_FAILURE_LIMIT);
+
+                checkBackendStats();
             } else {
                 System.out.println("Skipping database check because backend is unreachable.");
             }
@@ -117,6 +122,50 @@ public class MonitoringMain {
             System.out.println("Health check failed for " + url + ": " + e.getMessage());
             return false;
         }
+    }
+
+    private void checkBackendStats() {
+        JsonNode response = getJson(BACKEND_URL + "/monitoring/stats");
+
+        if (response == null) {
+            return;
+        }
+
+        // Respond.ok() puts the actual statistics inside "data".
+        JsonNode stats = response.path("data");
+
+        int errors = stats.path("errors_5xx_last_5m").asInt(0);
+
+        evaluate(
+                "backend_errors_5xx",
+                errors > MAX_BACKEND_ERRORS_5M,
+                "[ALERT] Backend HTTP 5xx errors = " + errors
+                        + " in the last 5 minutes (threshold: "
+                        + MAX_BACKEND_ERRORS_5M + ")",
+                "[RECOVERY] Backend HTTP 5xx errors = " + errors
+                        + ", back under " + MAX_BACKEND_ERRORS_5M
+        );
+
+        double latency = stats.path("backend_latency_ms_avg_5m").asDouble(0);
+
+        evaluate(
+                "backend_latency",
+                latency > MAX_BACKEND_LATENCY_MS_5M,
+                String.format(
+                        Locale.ROOT,
+                        "[WARNING] Backend average response time = %.0f ms "
+                                + "(threshold: %.0f ms)",
+                        latency,
+                        MAX_BACKEND_LATENCY_MS_5M
+                ),
+                String.format(
+                        Locale.ROOT,
+                        "[RECOVERY] Backend average response time = %.0f ms, "
+                                + "back under %.0f ms",
+                        latency,
+                        MAX_BACKEND_LATENCY_MS_5M
+                )
+        );
     }
 
     
