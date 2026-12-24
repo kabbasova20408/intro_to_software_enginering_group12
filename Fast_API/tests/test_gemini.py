@@ -6,6 +6,8 @@ from fastapi.testclient import TestClient
 
 from app.gemini import GeminiExplainer
 from app.main import app
+from db_loader import load_movies
+from app.recommender import Recommender
 
 REC = {"id": 1, "title": "A", "genres": ["Action"]}
 LIKED = {"id": 2, "title": "B", "genres": ["Drama"]}
@@ -67,9 +69,25 @@ def test_failure_rate_needs_minimum_calls(monkeypatch):
     asyncio.run(run(5))
     assert g.status()["failure_rate_10m"] == 1.0
 
+
 def test_5xx_is_counted(monkeypatch):
     with TestClient(app, raise_server_exceptions=False) as c:
-        monkeypatch.setattr(app.state.model, "recommend", lambda *a, **k: 1 / 0)
+
+        model = Recommender(load_movies())
+
+        monkeypatch.setattr(app.state, "model", model)
+
+        monkeypatch.setattr(
+            app.state.model,
+            "recommend",
+            lambda *a, **k: 1 / 0
+        )
+
         before = c.get("/stats").json()["errors_5xx_last_5m"]
-        assert c.post("/recommend", json={"items": []}).status_code == 500
+
+        assert c.post(
+            "/recommend",
+            json={"items": []}
+        ).status_code == 500
+
         assert c.get("/stats").json()["errors_5xx_last_5m"] == before + 1

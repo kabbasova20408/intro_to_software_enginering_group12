@@ -3,17 +3,18 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from app.main import MOVIES_CSV,app
-
-pytestmark = pytest.mark.skipif(not Path(MOVIES_CSV).exists(),reason = "movie CSV not in data/")
+from app.main import app
+from app.recommender import Recommender
+from db_loader import load_movies
 
 AVATAR,DARK_KNIGHT = 19995,155
 
-@pytest.fixture(scope = "module")
+@pytest.fixture(scope="module")
 def client():
     with TestClient(app) as c:
+        c.app.state.model = Recommender(load_movies())
         yield c
-
+        
 def test_health(client):
     r = client.get("/health")
     assert r.status_code == 200 and r.json()["status"]=="ok"

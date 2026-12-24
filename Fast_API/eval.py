@@ -1,10 +1,10 @@
 import statistics
 import time
 
-from app.main import MOVIES_CSV
+from db_loader import load_movies
 from app.recommender import Recommender
 
-rec = Recommender(MOVIES_CSV)
+rec = Recommender(load_movies())
 by_title = {m["title"].lower(): m["id"] for m in rec._meta}
 
 
