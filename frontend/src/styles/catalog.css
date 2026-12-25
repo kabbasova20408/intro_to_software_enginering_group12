@@ -1,3 +1,4 @@
+
 .catalog__head {
   position: relative;
   padding: 8rem 0 2.4rem;
@@ -37,6 +38,88 @@
   font-size: 1.05rem;
 }
 
+/* AI description search */
+.description-search {
+  width: 100%;
+  margin: 2rem 0;
+}
+
+.description-search__label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-bottom: 0.85rem;
+}
+
+.description-search__label strong {
+  color: var(--text);
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+.description-search__label span {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.description-search__controls {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  width: 100%;
+}
+
+.description-search__field {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: none;
+  height: 3.7rem;
+  padding: 0 1.4rem;
+  border-color: rgba(255, 194, 26, 0.25);
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.description-search__field input {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  box-shadow: none;
+  appearance: none;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+}
+
+.description-search__field input::placeholder {
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.description-search__field:focus-within {
+  background: rgba(255, 255, 255, 0.13);
+  border-color: var(--yellow);
+  box-shadow: 0 0 0 4px rgba(255, 194, 26, 0.14);
+}
+
+.description-search__button {
+  flex: 0 0 11rem;
+  min-height: 3.7rem;
+  padding: 0 1.8rem;
+  border-radius: 999px;
+  font-weight: 800;
+  white-space: nowrap;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.description-search__button:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 22px rgba(255, 194, 26, 0.25);
+}
+
+/* Catalog filters */
 .filters {
   display: flex;
   flex-wrap: wrap;
@@ -153,4 +236,39 @@
 .catalog__grid.is-loading {
   opacity: 0.55;
   pointer-events: none;
+}
+
+/* Responsive layout */
+@media (max-width: 576px) {
+  .description-search__controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .description-search__button {
+    flex: none;
+    width: 100%;
+  }
+}
+
+/* Make AI search span the entire catalog width */
+.catalog__head .description-search {
+  width: 100%;
+  max-width: none;
+}
+
+.catalog__head .description-search__controls {
+  display: flex;
+  width: 100%;
+}
+
+.catalog__head .description-search__field {
+  flex: 1 1 0;
+  width: 0;
+  max-width: none;
+  min-width: 0;
+}
+
+.catalog__head .description-search__button {
+  flex: 0 0 11rem;
 }

@@ -1,4 +1,4 @@
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import AddToList from '../components/AddToList';
 import Suggestions from '../components/Suggestions';
 import { getMovie } from '../api/movies';
@@ -23,6 +23,8 @@ export default function MovieDetailPage() {
   const { id } = useParams();
   const { data, error, reload } = useAsync((signal) => getMovie(id, signal), [id]);
   const movie = data && String(data.id) === id ? data : null;
+  const location = useLocation();
+  const backToCatalog = location.state?.from || '/movies';
 
   if (error) {
     return (
@@ -34,7 +36,7 @@ export default function MovieDetailPage() {
           actionLabel={error.status === 404 ? undefined : 'Try again'}
           onAction={reload}
         />
-        <Link to="/movies" className="detail__back detail__back--solo">
+        <Link to={backToCatalog} className="detail__back detail__back--solo">
           <ArrowLeftIcon /> Back to the catalog
         </Link>
       </div>
@@ -70,7 +72,7 @@ export default function MovieDetailPage() {
           <PosterArt movie={movie} variant="banner" />
         </div>
         <div className="container detail__banner-inner">
-          <Link to="/movies" className="detail__back">
+          <Link to={backToCatalog} className="detail__back">
             <ArrowLeftIcon /> Back to catalog
           </Link>
           <div className="detail__headline">
@@ -97,13 +99,14 @@ export default function MovieDetailPage() {
               {movie.genres.map((genre) => {
                 const theme = themeFor(genre);
                 return (
-                  <span
+                  <Link
                     key={genre}
+                    to={`/movies?genre=${encodeURIComponent(genre)}`}
                     className="genre-pill"
                     style={{ '--from': theme.from, '--to': theme.to }}
                   >
                     {genre}
-                  </span>
+                  </Link>
                 );
               })}
             </div>

@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { toStars } from '../utils/format';
 import { ArrowRightIcon, TagIcon } from './Icons';
 import PosterArt from './PosterArt';
@@ -7,10 +7,13 @@ import StarRating from './StarRating';
 
 export default function MovieCard({ movie, variant = 'poster', index = 0 }) {
   const genre = movie.genres[0] ?? 'Unclassified';
+  const location = useLocation();
+  const returnTo = location.pathname + location.search;
 
   return (
     <Link
       to={`/movies/${movie.id}`}
+      state={{ from: returnTo }}
       className={`movie-card movie-card--${variant}`}
       style={{ '--i': index }}
     >

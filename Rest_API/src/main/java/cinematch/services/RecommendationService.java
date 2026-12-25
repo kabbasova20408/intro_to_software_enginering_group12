@@ -7,6 +7,8 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.List;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -117,6 +119,33 @@ public class RecommendationService {
                 "/recommend",
                 "POST",
                 requestBody
+        );
+    }
+
+    public JsonNode search(String query, int limit) {
+
+        if (query == null || query.isBlank() || query.length() < 3) {
+            throw ApiException.validation(
+                    "query",
+                    "Description must contain at least 3 characters."
+            );
+        }
+    
+        if (limit < 1 || limit > 50) {
+            throw new IllegalArgumentException(
+                    "Search limit must be between 1 and 50."
+            );
+        }
+    
+        String encodedQuery = URLEncoder.encode(
+                query.trim(),
+                StandardCharsets.UTF_8
+        );
+    
+        return sendRequest(
+                "/search?q=" + encodedQuery + "&limit=" + limit,
+                "GET",
+                null
         );
     }
 

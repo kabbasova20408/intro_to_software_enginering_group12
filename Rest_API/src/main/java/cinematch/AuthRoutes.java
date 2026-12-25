@@ -92,13 +92,23 @@ public class AuthRoutes {
             );
         }
 
-        UserAccount user = userRepository.findByEmail(input.email())
-                .orElseThrow(() -> new ApiException(
-                        401, "UNAUTHORIZED",
-                        "Invalid email or password."
-                ));
+        var userOptional = userRepository.findByEmail(input.email());
+
+        if (userOptional.isEmpty()) {
+            FailedLoginStats.record(input.email());
+
+            throw new ApiException(
+                    401, "UNAUTHORIZED",
+                    "Invalid email or password."
+            );
+        }
+
+        UserAccount user = userOptional.get();
 
         if (!BCrypt.checkpw(input.password(), user.passwordHash())) {
+
+            FailedLoginStats.record(input.email());
+                
             throw new ApiException(
                     401, "UNAUTHORIZED",
                     "Invalid email or password."

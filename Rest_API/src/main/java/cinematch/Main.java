@@ -108,7 +108,16 @@ public class Main {
                             BackendMonitoringStats.getErrors5xxLast5m(),
                     
                             "backend_latency_ms_avg_5m",
-                            BackendMonitoringStats.getAverageLatencyLast5m()
+                            BackendMonitoringStats.getAverageLatencyLast5m(),
+
+                            "accounts_over_failed_login_threshold",
+                            FailedLoginStats.getAccountsOverThreshold(),
+
+                            "total_failed_logins_last_5m",
+                            FailedLoginStats.getTotalFailedAttempts(),
+
+                            "recommendation_requests_last_24h",
+                            BusinessMonitoringStats.getRecommendationRequestsLast24h()
                     )
             );
         });
