@@ -158,6 +158,15 @@ cd Fast_API
 pytest
 python eval.py    # recommendation quality and latency
 ```
+```bash
+cd Rest_API
+mvn test   
+```
+```bash
+cd frontend
+npm install
+npm test
+```
 
 ## Team
 
