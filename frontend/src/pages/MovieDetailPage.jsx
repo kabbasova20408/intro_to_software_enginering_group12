@@ -36,7 +36,7 @@ export default function MovieDetailPage() {
           actionLabel={error.status === 404 ? undefined : 'Try again'}
           onAction={reload}
         />
-        <Link to="/movies" className="detail__back detail__back--solo">
+        <Link to={backToCatalog} className="detail__back detail__back--solo">
           <ArrowLeftIcon /> Back to the catalog
         </Link>
       </div>

@@ -19,6 +19,7 @@ export default function CatalogPage() {
   const [params, setParams] = useSearchParams();
   const search = params.get('search') ?? '';
   const year = params.get('year') ?? '';
+  const aiQuery = params.get('ai') ?? '';
   const genreParam = (params.get('genre') ?? '').toLowerCase();
   const genre = GENRES.find((name) => name.toLowerCase() === genreParam) ?? '';
   const page = Math.max(1, parseInt(params.get('page') ?? '1', 10) || 1);
@@ -28,7 +29,7 @@ export default function CatalogPage() {
   const debouncedSearch = useDebounce(searchText, 400);
   const debouncedYear = useDebounce(yearText, 500);
   const pushed = useRef({ search, year });
-  const [description, setDescription] = useState('');
+  const [description, setDescription] = useState(aiQuery);
   const [descriptionResults, setDescriptionResults] = useState(null);
   const [descriptionLoading, setDescriptionLoading] = useState(false);
   const [descriptionError, setDescriptionError] = useState('');
@@ -99,20 +100,26 @@ export default function CatalogPage() {
   const from = data && data.total > 0 ? (page - 1) * PAGE_SIZE + 1 : 0;
   const to = data ? Math.min(page * PAGE_SIZE, data.total) : 0;
  
-  const handleDescriptionSearch = async (event) => {
+  const handleDescriptionSearch = (event) => {
     event.preventDefault();
-
-    if (description.trim().length < 3) {
+  
+    const query = description.trim();
+  
+    if (query.length < 3) {
       setDescriptionError('Please enter at least 3 characters.');
       return;
     }
+  
+    update({ ai: query, page: null });
+  };
 
+  const runDescriptionSearch = async (query) => {
     setDescriptionLoading(true);
     setDescriptionError('');
     setDescriptionResults(null);
 
     try {
-      const results = await searchByDescription(description.trim());
+      const results = await searchByDescription(query);
       setDescriptionResults(results);
     } catch (error) {
       setDescriptionError(error.message);
@@ -120,6 +127,19 @@ export default function CatalogPage() {
       setDescriptionLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (!aiQuery) {
+      setDescription('');
+      setDescriptionResults(null);
+      setDescriptionError('');
+      return;
+    }
+  
+    setDescription(aiQuery);
+    runDescriptionSearch(aiQuery);
+  }, [aiQuery]);
+
   return (
     <div className="catalog">
       <section className="catalog__head">
@@ -134,7 +154,7 @@ export default function CatalogPage() {
               <strong>Find a movie using a description</strong>
               <span>Describe the story, characters, or scene you remember.</span>
             </label>
-            
+
             <div className="description-search__controls">
               <label className="filters__search description-search__field">
                 <input
@@ -145,7 +165,7 @@ export default function CatalogPage() {
                   aria-label="Describe the movie you're looking for"
                 />
               </label>
-            
+
               <button
                 type="submit"
                 className="btn btn-cm description-search__button"
