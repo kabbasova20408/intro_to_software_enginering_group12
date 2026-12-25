@@ -51,6 +51,10 @@ public class RecommendationRoutes {
                 this::recommendations
         );
 
+        app.get(
+            "/api/v1/search/description",
+            this::descriptionSearch
+        );
         // Similar movies are publicly accessible.
         app.get(
                 "/api/v1/movies/{id}/similar",
@@ -85,6 +89,32 @@ public class RecommendationRoutes {
                 ctx,
                 200,
                 "Recommendations retrieved successfully.",
+                movies
+        );
+    }
+
+    private void descriptionSearch(Context ctx) {
+
+        String query = ctx.queryParam("q");
+        
+        if (query == null || query.isBlank() || query.trim().length() < 3) {
+            throw ApiException.validation(
+                    "q",
+                    "Description must contain at least 3 characters."
+            );
+        }
+    
+        JsonNode response = recommendationService.search(
+                query.trim(),
+                10
+        );
+    
+        List<Map<String, Object>> movies = extractItems(response);
+    
+        Respond.ok(
+                ctx,
+                200,
+                "Description search completed successfully.",
                 movies
         );
     }
