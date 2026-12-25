@@ -21,6 +21,8 @@ const THEMES = {
   Western: ['#f59e0b', '#dc2626']
 };
 
+export const GENRES = Object.keys(THEMES);
+
 const FALLBACK = ['#38bdf8', '#a78bfa'];
 
 export function themeFor(genre) {

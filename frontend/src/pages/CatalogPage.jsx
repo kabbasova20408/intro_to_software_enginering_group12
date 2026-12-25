@@ -10,22 +10,24 @@ import StateMessage from '../components/StateMessage';
 import useAsync from '../hooks/useAsync';
 import useDebounce from '../hooks/useDebounce';
 import { formatNumber } from '../utils/format';
-import { themeFor } from '../utils/genreTheme';
-
+import { GENRES, themeFor } from '../utils/genreTheme';
+ 
 const YEAR_PATTERN = /^\d{4}$/;
-
+ 
 export default function CatalogPage() {
   const [params, setParams] = useSearchParams();
   const search = params.get('search') ?? '';
   const year = params.get('year') ?? '';
+  const genreParam = (params.get('genre') ?? '').toLowerCase();
+  const genre = GENRES.find((name) => name.toLowerCase() === genreParam) ?? '';
   const page = Math.max(1, parseInt(params.get('page') ?? '1', 10) || 1);
-
+ 
   const [searchText, setSearchText] = useState(search);
   const [yearText, setYearText] = useState(year);
   const debouncedSearch = useDebounce(searchText, 400);
   const debouncedYear = useDebounce(yearText, 500);
   const pushed = useRef({ search, year });
-
+ 
   const update = (patch, replace = false) => {
     const next = new URLSearchParams(params);
     Object.entries(patch).forEach(([key, value]) => {
@@ -34,7 +36,7 @@ export default function CatalogPage() {
     });
     setParams(next, { replace });
   };
-
+ 
   useEffect(() => {
     if (search !== pushed.current.search) {
       pushed.current.search = search;
@@ -45,7 +47,7 @@ export default function CatalogPage() {
       setYearText(year);
     }
   }, [search, year]);
-
+ 
   useEffect(() => {
     const clean = debouncedSearch.trim();
     if (clean !== search) {
@@ -53,7 +55,7 @@ export default function CatalogPage() {
       update({ search: clean, page: null }, true);
     }
   }, [debouncedSearch]);
-
+ 
   useEffect(() => {
     const clean = debouncedYear.trim();
     if ((clean === '' || YEAR_PATTERN.test(clean)) && clean !== year) {
@@ -61,37 +63,37 @@ export default function CatalogPage() {
       update({ year: clean, page: null }, true);
     }
   }, [debouncedYear]);
-
+ 
   const yearInvalid = yearText.trim() !== '' && !YEAR_PATTERN.test(yearText.trim());
-
+ 
   const { data, error, loading, reload } = useAsync(
-    (signal) => listMovies({ search, year, page, perPage: PAGE_SIZE, signal }),
-    [search, year, page]
+    (signal) => listMovies({ search, genre, year, page, perPage: PAGE_SIZE, signal }),
+    [search, genre, year, page]
   );
-
+ 
   const totalPages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1;
-
+ 
   useEffect(() => {
     if (data && data.total > 0 && page > totalPages) update({ page: null }, true);
   }, [data, page, totalPages]);
-
+ 
   const goToPage = (next) => {
     update({ page: next > 1 ? next : null });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
-
-  const hasFilters = Boolean(search || year);
-
+ 
+  const hasFilters = Boolean(search || genre || year);
+ 
   const clearFilters = () => {
     setSearchText('');
     setYearText('');
     pushed.current = { search: '', year: '' };
     setParams(new URLSearchParams());
   };
-
+ 
   const from = data && data.total > 0 ? (page - 1) * PAGE_SIZE + 1 : 0;
   const to = data ? Math.min(page * PAGE_SIZE, data.total) : 0;
-
+ 
   return (
     <div className="catalog">
       <section className="catalog__head">
@@ -99,8 +101,8 @@ export default function CatalogPage() {
           <h1 className="catalog__title">
             Browse <span>the catalog</span>
           </h1>
-          <p className="catalog__lead">Search thousands of films by title and year.</p>
-
+          <p className="catalog__lead">Search thousands of films by title, genre and year.</p>
+ 
           <div className="filters">
             <label className="filters__search">
               <SearchIcon />
@@ -111,6 +113,20 @@ export default function CatalogPage() {
                 placeholder="Search by title"
                 aria-label="Search by title"
               />
+            </label>
+            <label className="filters__genre">
+              <select
+                value={genre}
+                onChange={(event) => update({ genre: event.target.value, page: null })}
+                aria-label="Genre"
+              >
+                <option value="">All genres</option>
+                {GENRES.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
             </label>
             <label className={`filters__year${yearInvalid ? ' is-invalid' : ''}`}>
               <input
@@ -130,11 +146,11 @@ export default function CatalogPage() {
             )}
           </div>
           {yearInvalid && <p className="filters__hint">Enter a 4-digit year, for example 2009.</p>}
-
+ 
           
         </div>
       </section>
-
+ 
       <section className="container catalog__body">
         {error ? (
           <StateMessage
@@ -153,11 +169,11 @@ export default function CatalogPage() {
                   : 'No films found'
                 : 'Loading films'}
             </div>
-
+ 
             {data && data.total === 0 ? (
               <StateMessage
                 title="No films match your search"
-                text="Try a different title or remove the year."
+                text="Try a different title, genre or year."
                 actionLabel="Clear filters"
                 onAction={clearFilters}
               />
@@ -176,7 +192,7 @@ export default function CatalogPage() {
                     ))}
               </div>
             )}
-
+ 
             <Pagination page={page} totalPages={totalPages} onChange={goToPage} />
           </>
         )}
@@ -184,3 +200,4 @@ export default function CatalogPage() {
     </div>
   );
 }
+ 
