@@ -79,6 +79,7 @@ public class RecommendationRoutes {
 
         // Extract the items array and adapt it for React.
         List<Map<String, Object>> movies = extractItems(response);
+        BusinessMonitoringStats.recordRecommendationRequest();
 
         Respond.ok(
                 ctx,
