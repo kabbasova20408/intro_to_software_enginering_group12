@@ -32,6 +32,7 @@ public class MonitoringMain {
     private static final int MAX_BACKEND_ERRORS_5M = 10;
     private static final double MAX_BACKEND_LATENCY_MS_5M = 3000;
     private static final double MAX_GEMINI_FAILURE_RATE_10M = 0.10;
+    private static final int MAX_FAILED_LOGINS = 10;
 
 
     private final TelegramNotificationService telegram;
@@ -165,6 +166,20 @@ public class MonitoringMain {
                         latency,
                         MAX_BACKEND_LATENCY_MS_5M
                 )
+        );
+
+        int failedAccounts = stats
+                .path("accounts_over_failed_login_threshold")
+                .asInt(0);
+            
+        evaluate(
+                "failed_logins",
+                failedAccounts > 0,
+                "[ALERT] Failed login attempts: " + failedAccounts
+                        + " account(s) reached 10 failed attempts "
+                        + "within 5 minutes (threshold: "
+                        + MAX_FAILED_LOGINS + " per account)",
+                "[RECOVERY] No accounts currently exceed the failed-login threshold."
         );
     }
 
