@@ -14,12 +14,15 @@ function ListView({ id }) {
   const { user, notify } = useAuth();
   const navigate = useNavigate();
   const { data, error, reload } = useAsync((signal) => api.getList(id, signal), [id, user?.id]);
+  const [newName, setNewName] = useState(null);
 
   if (error) return <Problem error={error} onRetry={reload} />;
   if (!data || String(data.list.id) !== id) return <p>Loading list</p>;
 
   const { list, movies } = data;
   const owner = user?.id === list.userId;
+  const editable = owner && list.listType === 'CUSTOM';
+  const renaming = editable && newName !== null;
 
   const run = async (action, after = reload) => {
     try {
@@ -30,25 +33,51 @@ function ListView({ id }) {
     }
   };
 
+  const rename = (event) => {
+    event.preventDefault();
+    const trimmed = newName.trim();
+    if (!trimmed) return;
+    if (trimmed === list.name) {
+      setNewName(null);
+      return;
+    }
+    run(
+      () => api.updateList(list.id, trimmed, list.isPublic),
+      () => {
+        setNewName(null);
+        reload();
+      }
+    );
+  };
+
   return (
     <>
       <Link to="/lists" className="list-back">Back to lists</Link>
       <header className={`list-head list-card--${list.listType}`}>
-        <h1>{list.name}</h1>
-        {owner && (
+        {renaming ? (
+          <form className="list-form list-rename" onSubmit={rename}>
+            <input value={newName} maxLength={100} onChange={(event) => setNewName(event.target.value)} aria-label="New list name" autoFocus />
+            <button type="submit" className="btn btn-cm" disabled={!newName.trim()}>Save</button>
+            <button type="button" className="btn btn-ghost" onClick={() => setNewName(null)}>Cancel</button>
+          </form>
+        ) : (
+          <h1>{list.name}</h1>
+        )}
+        {editable && !renaming && (
           <div className="list-head__actions">
+            <button type="button" className="btn btn-ghost" onClick={() => setNewName(list.name)}>
+              Rename
+            </button>
             <button type="button" className="btn btn-ghost" onClick={() => run(() => api.updateList(list.id, list.name, !list.isPublic))}>
               {list.isPublic ? 'Public, make private' : 'Private, make public'}
             </button>
-            {list.listType === 'CUSTOM' && (
-              <button
-                type="button"
-                className="btn btn-ghost"
-                onClick={() => window.confirm(`Delete ${list.name}?`) && run(() => api.deleteList(list.id), () => navigate('/lists'))}
-              >
-                Delete list
-              </button>
-            )}
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => window.confirm(`Delete ${list.name}?`) && run(() => api.deleteList(list.id), () => navigate('/lists'))}
+            >
+              Delete list
+            </button>
           </div>
         )}
       </header>

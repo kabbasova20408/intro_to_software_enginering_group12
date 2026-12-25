@@ -17,6 +17,7 @@
 .list-back { display: inline-block; color: var(--muted); margin-bottom: 1rem; }
 .list-head { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: space-between; align-items: center; padding: 2rem; margin-bottom: 2rem; }
 .list-head h1 { font-weight: 900; margin: 0; }
+.list-rename { margin: 0; }
 .film-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 1.4rem; }
 .list-remove { background: none; border: 0; color: var(--pink); font-weight: 700; padding: .4rem 0; }
 .suggest { padding-block: 3rem; }
